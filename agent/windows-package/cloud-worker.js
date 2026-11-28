@@ -111,6 +111,12 @@ function runDeviceCommand(command){
     const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:12000});
     return JSON.parse(raw);
   }
+  if(action==='volume_adjust'){
+    const delta=Math.max(-100,Math.min(100,Math.round(Number(payload.delta)||0))),key=delta>0?0xAF:0xAE,count=Math.min(50,Math.ceil(Math.abs(delta)/2));
+    if(count){const script="Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class PBVolumeKeys{[DllImport(\\\"user32.dll\\\")]public static extern void keybd_event(byte bVk,byte bScan,uint dwFlags,UIntPtr dwExtraInfo);}' -ErrorAction SilentlyContinue;1.."+count+"|ForEach-Object{[PBVolumeKeys]::keybd_event("+key+",0,0,[UIntPtr]::Zero);[PBVolumeKeys]::keybd_event("+key+",0,2,[UIntPtr]::Zero);Start-Sleep -Milliseconds 35}";
+      execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});}
+    return{action,delta};
+  }
   if(['volume_up','volume_down','volume_mute'].includes(action)){
     const keys={volume_up:0xAF,volume_down:0xAE,volume_mute:0xAD},key=keys[action];
     const script="Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class PBVolumeKeys{[DllImport(\"user32.dll\")]public static extern void keybd_event(byte bVk,byte bScan,uint dwFlags,UIntPtr dwExtraInfo);}' -ErrorAction SilentlyContinue;[PBVolumeKeys]::keybd_event("+key+",0,0,[UIntPtr]::Zero);[PBVolumeKeys]::keybd_event("+key+",0,2,[UIntPtr]::Zero)";
