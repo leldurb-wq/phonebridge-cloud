@@ -82,7 +82,7 @@ function runDeviceCommand(command){
     return{action};
   }
   if(action==='open_settings'){
-    const pages={display:'ms-settings:display',sound:'ms-settings:sound',network:'ms-settings:network',bluetooth:'ms-settings:bluetooth',battery:'ms-settings:batterysaver',windows_update:'ms-settings:windowsupdate'};
+    const pages={display:'ms-settings:display',sound:'ms-settings:sound',network:'ms-settings:network-status',bluetooth:'ms-settings:bluetooth',battery:'ms-settings:batterysaver',windows_update:'ms-settings:windowsupdate'};
     const target=pages[String(payload.page||'')];if(!target)throw new Error('That Windows settings page is not available.');
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"Start-Process '"+target+"'"],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});
     return{opened:payload.page};
