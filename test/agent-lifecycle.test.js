@@ -144,7 +144,7 @@ test('failed re-enrollment does not keep retrying a known invalid token',async()
 test('local pairing bridge binds to loopback, accepts only the PhoneBridge origin, and waits for phone approval',async()=>{
  let approvedCode='',ticketToken='',statusChecks=0;
  const bridge=await createLocalPairingBridge({
-  origin:'https://phonebridge-cloud.onrender.com',port:0,
+  origin:'https://phonebridge-cloud.onrender.com',origins:['https://phonebridge.msbundle.store'],port:0,
   createTicket:async token=>{ticketToken=token;return{ok:true,pairingCode:'007321',expiresAt:new Date(Date.now()+300000).toISOString()};},
   checkStatus:async code=>{statusChecks++;assert.equal(code,'007321');return{status:'approved'};},
   onApproved:async code=>{approvedCode=code;}
@@ -160,6 +160,9 @@ test('local pairing bridge binds to loopback, accepts only the PhoneBridge origi
   assert.equal(bridge.server.address().address,'127.0.0.1');
   const denied=await request('/pairing/start','https://untrusted.example',{accessToken:'a-valid-account-access-token'});
   assert.equal(denied.status,403);
+  const alternateOrigin=await request('/health','https://phonebridge.msbundle.store');
+  assert.equal(alternateOrigin.status,200);
+  assert.equal(alternateOrigin.headers['access-control-allow-origin'],'https://phonebridge.msbundle.store');
   const started=await request('/pairing/start','https://phonebridge-cloud.onrender.com',{accessToken:'a-valid-account-access-token'});
   assert.equal(started.status,201);assert.equal(started.data.pairingCode,'007321');assert.equal(ticketToken,'a-valid-account-access-token');
   assert.equal(started.headers['access-control-allow-origin'],'https://phonebridge-cloud.onrender.com');
