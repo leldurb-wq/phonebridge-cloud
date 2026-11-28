@@ -73,7 +73,7 @@ $gpu=Get-SafeCim 'Win32_VideoController'
 $bat=Get-SafeCim 'Win32_Battery'
 $brightness=Get-SafeCim 'WmiMonitorBrightness' 'root/WMI'
 $wifi=Get-NetAdapter -Name 'Wi-Fi' -ErrorAction SilentlyContinue
-$bt=Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue|Where-Object {$_.InstanceId -like 'USB\\VID_0A5C&PID_21E6*'}|Select-Object -First 1
+$bt=Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue|Where-Object {$_.InstanceId -like 'USB\VID_0A5C&PID_21E6*'}|Select-Object -First 1
 [pscustomobject]@{
  model=if($cs){([string]$cs.Manufacturer+' '+[string]$cs.Model).Trim()}else{$null}
  os=if($osInfo){[string]$osInfo.Caption}else{'Windows'}
