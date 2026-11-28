@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions
-set "PHONEBRIDGE_CLOUD_URL=https://phonebridge.msbundle.store"
+rem Use Render origin for connector API calls; the browser website remains on the custom domain.
+set "PHONEBRIDGE_CLOUD_URL=https://phonebridge-cloud.onrender.com"
 
 where node.exe >nul 2>nul
 if errorlevel 1 (
