@@ -46,6 +46,11 @@ if not exist "%RUNTIME_DIR%\node_modules\ffmpeg-static\ffmpeg.exe" (
 )
 
 if not exist "%RUNTIME_DIR%\node_modules\ffmpeg-static\ffmpeg.exe" (
+  echo Retrying the optional FFmpeg installation without WebRTC...
+  call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 --no-save --no-audit --no-fund --allow-scripts=ffmpeg-static
+  if errorlevel 1 echo WARNING: FFmpeg could not be installed. Pairing and file transfer will still work.
+)
+if not exist "%RUNTIME_DIR%\node_modules\ffmpeg-static\ffmpeg.exe" (
   echo WARNING: FFmpeg is unavailable. Live screen capture will remain unavailable until it is installed.
 )
 if not exist "%RUNTIME_DIR%\node_modules\@roamhq\wrtc\lib\index.js" (
