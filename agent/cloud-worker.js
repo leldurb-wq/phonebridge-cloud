@@ -123,6 +123,11 @@ function runDeviceCommand(command){
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"Start-Process '"+target+"'"],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});
     return{opened:payload.page};
   }
+  if(['lock','sleep','restart','shutdown'].includes(action)){
+    const commands={lock:"rundll32.exe user32.dll,LockWorkStation",sleep:"rundll32.exe powrprof.dll,SetSuspendState 0,1,0",restart:"shutdown.exe /r /t 5 /c \"Restart requested from PhoneBridge\"",shutdown:"shutdown.exe /s /t 5 /c \"Shutdown requested from PhoneBridge\""};
+    execFileSync('cmd.exe',['/d','/s','/c',commands[action]],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:5000});
+    return{action,scheduled:true};
+  }
   if(action==='refresh_info')return getComputerInfo();
   throw new Error('This PhoneBridge control is not supported by the computer agent.');
 }
