@@ -1309,7 +1309,7 @@ body[data-page="welcome"] .cosmos-bottom-index{grid-column:2}
 .about-device-stats span{font-size:9px;color:#89a8c6}
 .brightness-control{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;color:#bdd9ef;font-size:10px}
 .brightness-control input{grid-column:1/-1;width:100%;accent-color:#38baff}
-.brightness-control output{color:#83e7ff;font-weight:800}
+.brightness-control output{color:#83e7ff;font-weight:800}.about-device-card .session-review-card-top{align-items:center}.about-device-card .session-review-card-top .btn{flex:none;padding:8px 12px;min-height:36px}.volume-control{margin-top:2px}
 .device-quick-controls{display:flex;flex-wrap:wrap;gap:7px}
 .device-quick-controls button{border:1px solid #28547a;background:#102b49;color:#bfeaff;border-radius:8px;padding:9px 11px;font-size:9px;font-weight:750;min-height:36px}
 .device-quick-controls button:disabled,.brightness-control input:disabled{opacity:.4;cursor:not-allowed}
@@ -2066,9 +2066,9 @@ function renderAboutDeviceFeature(devices){
  if(!Array.isArray(devices)){host.innerHTML='<div class="session-review-empty"><strong>Could not load device information.</strong>Refresh the app and try again.</div>';return;}
  if(!devices.length){host.innerHTML='<div class="session-review-empty"><strong>No paired computer yet.</strong>Pair your computer first.</div>';return;}
  host.innerHTML=devices.map(device=>{
-  const info=device.deviceInfo||{},battery=Number.isFinite(info.batteryPercent)?info.batteryPercent:null,charging=[2,6,7,8,9,11].includes(Number(info.batteryStatus)),disabled=device.connected?'':'disabled';
+  const info=device.deviceInfo||{},battery=Number.isFinite(info.batteryPercent)?info.batteryPercent:null,charging=[6,7,8,9].includes(Number(info.batteryStatus)),disabled=device.connected?'':'disabled';
   const specs=[info.model,info.os,info.osVersion?'Version '+info.osVersion:'',info.processor,Number.isFinite(info.ramGb)?info.ramGb+' GB RAM':'',info.graphics].filter(Boolean);
-  return '<article class="session-review-card about-device-card" data-device-card="'+esc(device.id)+'"><div class="session-review-card-top"><div class="session-review-device-icon" aria-hidden="true">PC</div><div class="session-review-device-copy"><h2>'+esc(device.name||'Paired computer')+'</h2><p><span class="session-review-status '+(device.connected?'':'is-offline')+'">'+(device.connected?'Online':'Offline')+'</span></p></div></div><section class="about-device-panel"><div class="about-device-stats"><div><small>BATTERY</small><strong data-device-battery>'+(battery===null?'Not available':battery+'%')+'</strong><span>'+(battery===null?'Battery information unavailable':charging?'Charging':'Battery level')+'</span></div></div><div class="about-device-specs"><small>COMPUTER NAME</small><strong>'+esc(device.name||'Not available')+'</strong><small>DEVICE SPECIFICATIONS</small><div>'+ (specs.length?specs.map(value=>'<span>'+esc(value)+'</span>').join(''):'<span>Specifications unavailable</span>')+'</div></div><label class="brightness-control"><span>Screen brightness</span><output>'+(Number.isFinite(info.brightness)?info.brightness+'%':'—')+'</output><input type="range" min="0" max="100" step="5" value="'+(Number.isFinite(info.brightness)?info.brightness:50)+'" data-device-brightness="'+esc(device.id)+'" '+disabled+'></label><div class="device-quick-controls"><button type="button" data-device-action="volume_mute" data-device-target="'+esc(device.id)+'" '+disabled+'>Mute / unmute sound</button></div><p class="about-device-message" data-device-message="'+esc(device.id)+'" aria-live="polite">'+(device.connected?'Ready.':'Computer is offline. Start the Windows connector to enable controls.')+'</p></section></article>';
+  return '<article class="session-review-card about-device-card" data-device-card="'+esc(device.id)+'"><div class="session-review-card-top"><div class="session-review-device-icon" aria-hidden="true">PC</div><div class="session-review-device-copy"><h2>'+esc(device.name||'Paired computer')+'</h2><p><span class="session-review-status '+(device.connected?'':'is-offline')+'">'+(device.connected?'Online':'Offline')+'</span></p></div><button class="btn quiet" type="button" data-device-refresh="'+esc(device.id)+'" '+disabled+'>↻ Refresh</button></div><section class="about-device-panel"><div class="about-device-stats"><div><small>BATTERY</small><strong data-device-battery>'+(battery===null?'Not available':battery+'%')+'</strong><span>'+(battery===null?'Battery information unavailable':charging?'Charging':'Battery level')+'</span></div></div><div class="about-device-specs"><small>COMPUTER NAME</small><strong>'+esc(device.name||'Not available')+'</strong><small>DEVICE SPECIFICATIONS</small><div>'+ (specs.length?specs.map(value=>'<span>'+esc(value)+'</span>').join(''):'<span>Specifications unavailable</span>')+'</div></div><label class="brightness-control"><span>Screen brightness</span><output>'+(Number.isFinite(info.brightness)?info.brightness+'%':'—')+'</output><input type="range" min="0" max="100" step="5" value="'+(Number.isFinite(info.brightness)?info.brightness:50)+'" data-device-brightness="'+esc(device.id)+'" '+disabled+'></label><label class="brightness-control volume-control"><span>Volume adjustment</span><output data-volume-output>50%</output><input type="range" min="0" max="100" step="2" value="50" data-device-volume="'+esc(device.id)+'" data-last-volume="50" '+disabled+'></label><div class="device-quick-controls"><button type="button" data-device-action="volume_mute" data-device-target="'+esc(device.id)+'" '+disabled+'>Mute / unmute sound</button></div><p class="about-device-message" data-device-message="'+esc(device.id)+'" aria-live="polite">'+(device.connected?'Ready.':'Computer is offline. Start the Windows connector to enable controls.')+'</p></section></article>';
  }).join('');
 }
 async function runDeviceControl(deviceId,action,payload={}){
@@ -2079,8 +2079,8 @@ async function runDeviceControl(deviceId,action,payload={}){
   const queued=await api('/api/commands',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deviceId,action,payload})});
   const commandId=queued.command?.id;if(!commandId)throw Error('The computer did not accept the control request.');
   const started=Date.now();
-  while(Date.now()-started<20000){
-   await new Promise(resolve=>setTimeout(resolve,800));
+  while(Date.now()-started<12000){
+   await new Promise(resolve=>setTimeout(resolve,350));
    const status=await api('/api/commands/'+encodeURIComponent(commandId));
    const command=status.command;
    if(command?.status==='completed'){
@@ -2102,12 +2102,19 @@ function handleDeviceControlClick(event){
 }
 function handleBrightnessChange(event){
  const slider=event.target.closest('[data-device-brightness]');if(!slider)return;
- const card=slider.closest('[data-device-card]'),output=slider.parentElement.querySelector('output');if(output)output.textContent=slider.value+'%';
+ const output=slider.parentElement.querySelector('output');if(output)output.textContent=slider.value+'%';
  runDeviceControl(slider.dataset.deviceBrightness,'set_brightness',{value:Number(slider.value)});
 }
-$('aboutDeviceList').addEventListener('click',handleDeviceControlClick);
+function handleVolumeChange(event){
+ const slider=event.target.closest('[data-device-volume]');if(!slider)return;
+ const output=slider.parentElement.querySelector('output'),previous=Number(slider.dataset.lastVolume||50),next=Number(slider.value),delta=next-previous;
+ if(output)output.textContent=next+'%';slider.dataset.lastVolume=String(next);
+ if(delta)runDeviceControl(slider.dataset.deviceVolume,'volume_adjust',{delta});
+}
+$('aboutDeviceList').addEventListener('click',event=>{const refresh=event.target.closest('[data-device-refresh]');if(refresh){const id=refresh.dataset.deviceRefresh;refresh.disabled=true;refresh.textContent='Refreshing…';runDeviceControl(id,'refresh_info').finally(()=>{refresh.disabled=false;refresh.textContent='↻ Refresh'});return}handleDeviceControlClick(event)});
 $('aboutDeviceList').addEventListener('input',event=>{const slider=event.target.closest('[data-device-brightness]');if(slider){const output=slider.parentElement.querySelector('output');if(output)output.textContent=slider.value+'%';}});
 $('aboutDeviceList').addEventListener('change',handleBrightnessChange);
+$('aboutDeviceList').addEventListener('change',handleVolumeChange);
 
 $('currentSessionList').addEventListener('click',handleDeviceControlClick);
 $('workspaceSessionList').addEventListener('click',handleDeviceControlClick);
