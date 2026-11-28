@@ -14,9 +14,12 @@ function createLocalPairingBridge({
   checkStatus,
   onApproved,
   origin = 'https://phonebridge-cloud.onrender.com',
+  origins = [],
   port = 32145,
   host = '127.0.0.1'
 }) {
+  const allowedOrigins = new Set([origin, ...(Array.isArray(origins) ? origins : [])]
+    .filter(value => typeof value === 'string' && /^https:\/\//.test(value)));
   let current = null;
   let closed = false;
   let polling = false;
@@ -47,12 +50,12 @@ function createLocalPairingBridge({
 
   const server = http.createServer(async (req, res) => {
     const requestOrigin = req.headers.origin || '';
-    if (requestOrigin !== origin) {
+    if (!allowedOrigins.has(requestOrigin)) {
       res.writeHead(403, { 'cache-control': 'no-store' });
       return res.end();
     }
 
-    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('access-control-allow-origin', requestOrigin);
     res.setHeader('vary', 'Origin');
     res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
     res.setHeader('access-control-allow-headers', 'Content-Type');
