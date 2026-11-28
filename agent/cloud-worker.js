@@ -64,7 +64,7 @@ secureCredentialPath(credentialDir,true);
 
 function getComputerInfo(){
   // Query each hardware source independently: one missing WMI class must not erase every other specification.
-  const script = String.raw\`$ErrorActionPreference='Continue'
+  const script = String.raw`$ErrorActionPreference='Continue'
 function Get-SafeCim($className,$namespace='root/cimv2') { try { Get-CimInstance -Namespace $namespace -ClassName $className -ErrorAction Stop | Select-Object -First 1 } catch { $null } }
 $cs=Get-SafeCim 'Win32_ComputerSystem'
 $cpu=Get-SafeCim 'Win32_Processor'
@@ -82,7 +82,7 @@ $brightness=Get-SafeCim 'WmiMonitorBrightness' 'root/WMI'
  batteryPercent=if($bat -and $null -ne $bat.EstimatedChargeRemaining){[int]$bat.EstimatedChargeRemaining}else{$null}
  batteryStatus=if($bat -and $null -ne $bat.BatteryStatus){[int]$bat.BatteryStatus}else{$null}
  brightness=if($brightness -and $null -ne $brightness.CurrentBrightness){[int]$brightness.CurrentBrightness}else{$null}
-}|ConvertTo-Json -Compress\`;
+}|ConvertTo-Json -Compress`;
   try {
     const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:20000});
     const info=JSON.parse(raw);
