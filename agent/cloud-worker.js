@@ -123,6 +123,11 @@ function runDeviceCommand(command){
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"Start-Process '"+target+"'"],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});
     return{opened:payload.page};
   }
+  if(action==='wake_display'){
+    const script='Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public static class PhoneBridgeWake { [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); }\'; [PhoneBridgeWake]::keybd_event(0x10,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [PhoneBridgeWake]::keybd_event(0x10,0,2,[UIntPtr]::Zero)';
+    execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});
+    return{action,displayWakeRequested:true};
+  }
   if(action==='lock'){
     const script='Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public static class PhoneBridgeLock { [DllImport("user32.dll", SetLastError=true)] public static extern bool LockWorkStation(); }\'; if(-not [PhoneBridgeLock]::LockWorkStation()){throw "Windows rejected the lock request."}';
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});
