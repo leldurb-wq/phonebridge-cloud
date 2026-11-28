@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const os = require('node:os');
 const path = require('node:path');
 const https = require('node:https');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const { normalizeCredentials, readCredentials, writeCredentials, uuidPattern, tokenPattern } = require('./credential-store');
 const { runReconnectLoop } = require('./reconnect-loop');
 const { createLocalPairingBridge } = require('./local-pairing-bridge');
@@ -217,15 +217,16 @@ function runDeviceCommand(command){
     return{action,locked:true};
   }
   if(['sleep','restart','shutdown'].includes(action)){
-    // Invoke the Windows executables directly. Wrapping shutdown.exe in cmd.exe /s /c
-    // mis-parses the quoted /c comment on some Windows installations.
-    const commands={
-      sleep:{file:'rundll32.exe',args:['powrprof.dll,SetSuspendState','0,1,0']},
-      restart:{file:'shutdown.exe',args:['/r','/t','5','/c','Restart requested from PhoneBridge']},
-      shutdown:{file:'shutdown.exe',args:['/s','/t','5','/c','Shutdown requested from PhoneBridge']}
-    };
-    const selected=commands[action];
-    execFileSync(selected.file,selected.args,{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});
+    if(action==='sleep'){
+      // Launch sleep detached so the connector can report success before Windows suspends.
+      const child=spawn('rundll32.exe',['powrprof.dll,SetSuspendState','0,0,0'],{detached:true,stdio:'ignore',windowsHide:true});
+      child.once('error',error=>reportAgentEvent('power-command-error',error));
+      child.unref();
+    }else{
+      // Do not pass a /c comment: Windows cmd quoting caused the previous failure.
+      const args=action==='restart'?['/r','/t','5']:['/s','/t','5'];
+      execFileSync('shutdown.exe',args,{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});
+    }
     return{action,scheduled:true};
   }
   if(action==='refresh_info')return getComputerInfo();
