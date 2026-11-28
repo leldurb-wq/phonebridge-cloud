@@ -1893,7 +1893,7 @@ $('beginPair').onclick=async()=>{
   const response=await fetch('http://127.0.0.1:32145/pairing/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken}),cache:'no-store',credentials:'omit'});
   let result={};try{result=await response.json()}catch{}
   if(!response.ok)throw Error(result.error||'The Windows connector could not create a pairing code. Restart the connector and try again.');
-  if(!/^\\d{6}$/.test(result.pairingCode||'')||!Number.isFinite(Date.parse(result.expiresAt||'')))throw Error('The connector returned an invalid pairing code.');
+  if(!/^\d{6}$/.test(result.pairingCode||'')||!Number.isFinite(Date.parse(result.expiresAt||'')))throw Error('The connector returned an invalid pairing code.');
   // Device-list refresh is helpful for the completion check, but must never prevent code generation.
   const before=await loadDevices();pairingBaseline=new Map((before||[]).map(device=>[device.id,device.lastSeenAt||null]));
   pairingCode=result.pairingCode;pairingExpiresAt=Date.parse(result.expiresAt);
