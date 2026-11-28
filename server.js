@@ -970,7 +970,7 @@ app.post('/api/agent/enrollment-status', rateLimit(180,10*60*1000), async (req,r
 });
 
 // Narrowly allowlisted device controls. Every command is scoped to a device the signed-in account can access.
-const DEVICE_CONTROL_ACTIONS=new Set(['set_brightness','open_settings','refresh_info','volume_up','volume_down','volume_mute']);
+const DEVICE_CONTROL_ACTIONS=new Set(['set_brightness','open_settings','refresh_info','volume_up','volume_down','volume_mute','volume_adjust','lock','sleep','restart','shutdown']);
 app.post('/api/commands',rateLimit(30,10*60*1000),async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   const user=await requireOwner(req,res);if(!user)return;
