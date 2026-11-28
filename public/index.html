@@ -2685,6 +2685,9 @@ function showPage(name){
 
  $('computerPage').classList.toggle('hidden',name!=='computer');
  $('aboutDevicePage').classList.toggle('hidden',name!=='about-device');
+ // About Device is a standalone screen: never render the full workspace behind it.
+ $('dynamicWorkspace').style.display=name==='about-device'?'none':'';
+ $('aboutDevicePage').style.display=name==='about-device'?'block':'';
  $('audioPlayerPage').classList.toggle('hidden',name!=='audio');
  $('videoPlayerPage').classList.toggle('hidden',name!=='video');
  $('sessionReviewPage').classList.toggle('hidden',name!=='session');
