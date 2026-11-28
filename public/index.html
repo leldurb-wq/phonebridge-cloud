@@ -135,8 +135,10 @@ body[data-page="computer"] #computerPage:not(.hidden){display:block!important}
 body[data-page="about-device"] .hero,body[data-page="about-device"] #pairScreen,body[data-page="about-device"] #workspace>.card,body[data-page="about-device"] .pbx-hero,body[data-page="about-device"] .pbw-session-panel,body[data-page="about-device"] .pbx-feature-heading,body[data-page="about-device"] .pbx-feature-grid{display:none!important}
 body[data-page="about-device"] #workspace{display:block!important}
 body[data-page="about-device"] #aboutDevicePage:not(.hidden){display:block!important}
-body[data-page="about-device"] #workspace #dynamicWorkspace>.pbx-container>*:not(#aboutDevicePage){display:none!important}
-body[data-page="about-device"] #workspace #dynamicWorkspace>.pbx-container>#aboutDevicePage{display:block!important}
+body[data-page="about-device"] #workspace> :not(#dynamicWorkspace):not(#previewOverlay):not(.toast){display:none!important}
+body[data-page="about-device"] #workspace #dynamicWorkspace> :not(.pbx-container):not(.pbx-backdrop){display:none!important}
+body[data-page="about-device"] #workspace #dynamicWorkspace .pbx-container> :not(#aboutDevicePage){display:none!important}
+body[data-page="about-device"] #workspace #dynamicWorkspace .pbx-container>#aboutDevicePage{display:block!important}
 .about-device-page{max-width:1100px;margin:24px auto;padding:10px 0 40px}.about-device-page-heading{margin-bottom:22px}.about-device-page-heading h2{font-size:clamp(30px,4vw,48px);letter-spacing:-1.5px;margin:10px 0}.about-device-page-heading h2 em{color:#62d7ff;font-style:normal}.about-device-page-heading p{color:#9aafca;max-width:650px}.about-device-card{width:100%}body.pb-desktop-client #computerPage,body.pb-desktop-client [data-page-link="computer"],body.pb-desktop-client .pbx-feature[href="#computer"]{display:none!important}
 .screen-frame{width:100%;min-height:180px;background:#101722;border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .screen-frame img,.screen-frame video{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain}
