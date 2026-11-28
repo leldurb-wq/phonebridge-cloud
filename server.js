@@ -908,8 +908,31 @@ app.delete('/api/devices/:deviceId',rateLimit(10,10*60*1000),async(req,res)=>{
   if(device.user_id===user.id){const {data,error}=await supabaseAdmin.from('devices').delete().eq('id',deviceId).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data)return res.status(404).json({ok:false,error:'That computer was not found in your account.'});await recordSecurityEvent(user.id,'device_revoked','All accounts · '+deviceId);return res.json({ok:true,revoked:true,scope:'all_accounts'});}
   const {data,error}=await supabaseAdmin.from('device_access').delete().eq('device_id',deviceId).eq('user_id',user.id).select('device_id').maybeSingle();if(error)throw error;if(!data)return res.status(404).json({ok:false,error:'That computer is not paired to this account.'});await recordSecurityEvent(user.id,'device_revoked','This account · '+deviceId);return res.json({ok:true,revoked:true,scope:'this_account'});
  }catch(_){return res.status(503).json({ok:false,error:'Could not revoke this computer access.'});}
+
 });
-// Owner creates a short-lived six-digit pairing code. Only its hash is stored.
+// Revoke every computer and phone client connected to the signed-in account.
+// Account login, files, Drive contents and notes are intentionally preserved.
+app.post('/api/devices/revoke-all',rateLimit(3,10*60*1000),async(req,res)=>{
+ res.setHeader('Cache-Control','no-store');
+ const user=await requireOwner(req,res);if(!user)return;
+ if(!supabaseAdmin)return res.status(503).json({ok:false,error:'Device service is not configured.'});
+ try{
+  const {error:enrollmentError}=await supabaseAdmin.from('device_enrollments').delete().eq('user_id',user.id);
+  if(enrollmentError)throw enrollmentError;
+  const {error:accessError}=await supabaseAdmin.from('device_access').delete().eq('user_id',user.id);
+  if(accessError)throw accessError;
+  const {data:removedDevices,error:deviceError}=await supabaseAdmin.from('devices').delete().eq('user_id',user.id).select('id');
+  if(deviceError)throw deviceError;
+  const {error:phoneError}=await supabaseAdmin.from('phone_transfer_clients').delete().eq('user_id',user.id);
+  if(phoneError)throw phoneError;
+  await recordSecurityEvent(user.id,'all_devices_revoked','All paired computers, phone clients and pending pairing codes revoked');
+  return res.json({ok:true,revoked:true,computersRevoked:(removedDevices||[]).length,phoneClientsRevoked:true,pendingPairingsRevoked:true});
+ }catch(error){
+  console.error('PhoneBridge revoke-all failed:',error?.message||error);
+  return res.status(503).json({ok:false,error:'The full device reset could not be completed. No new pairing should be attempted until the reset is checked.'});
+ }
+});
+ // Owner creates a short-lived six-digit pairing code. Only its hash is stored.
 app.post('/api/enrollments', rateLimit(10,10*60*1000), async (req,res)=>{
   res.setHeader('Cache-Control','no-store');
   const user = await requireOwner(req,res);
