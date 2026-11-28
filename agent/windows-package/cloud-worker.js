@@ -63,8 +63,44 @@ function secureCredentialPath(target, isDirectory) {
 secureCredentialPath(credentialDir,true);
 
 function getComputerInfo(){
-  const script="$ErrorActionPreference='Stop';$cs=Get-CimInstance Win32_ComputerSystem;$cpu=Get-CimInstance Win32_Processor|Select-Object -First 1;$osInfo=Get-CimInstance Win32_OperatingSystem;$gpu=Get-CimInstance Win32_VideoController|Select-Object -First 1;$bat=Get-CimInstance Win32_Battery|Select-Object -First 1;$brightness=Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue|Select-Object -First 1;[pscustomobject]@{model=([string]$cs.Manufacturer+' '+[string]$cs.Model).Trim();os=[string]$osInfo.Caption;osVersion=[string]$osInfo.Version;processor=[string]$cpu.Name;ramGb=[math]::Round([double]$cs.TotalPhysicalMemory/1GB);graphics=[string]$gpu.Name;batteryPercent=if($bat){[int]$bat.EstimatedChargeRemaining}else{$null};batteryStatus=if($bat){[int]$bat.BatteryStatus}else{$null};brightness=if($brightness){[int]$brightness.CurrentBrightness}else{$null}}|ConvertTo-Json -Compress";
-  try{const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:12000});const info=JSON.parse(raw);return{model:String(info.model||'').slice(0,120),os:String(info.os||'').slice(0,100),osVersion:String(info.osVersion||'').slice(0,40),processor:String(info.processor||'').slice(0,140),ramGb:Number(info.ramGb)||null,graphics:String(info.graphics||'').slice(0,140),batteryPercent:info.batteryPercent!==null&&info.batteryPercent!==undefined&&Number.isFinite(Number(info.batteryPercent))?Number(info.batteryPercent):null,batteryStatus:info.batteryStatus!==null&&info.batteryStatus!==undefined&&Number.isFinite(Number(info.batteryStatus))?Number(info.batteryStatus):null,brightness:info.brightness!==null&&info.brightness!==undefined&&Number.isFinite(Number(info.brightness))?Number(info.brightness):null};}catch(_){return{os:'Windows'};}
+  // Query each hardware source independently: one missing WMI class must not erase every other specification.
+  const script = String.raw\`$ErrorActionPreference='Continue'
+function Get-SafeCim($className,$namespace='root/cimv2') { try { Get-CimInstance -Namespace $namespace -ClassName $className -ErrorAction Stop | Select-Object -First 1 } catch { $null } }
+$cs=Get-SafeCim 'Win32_ComputerSystem'
+$cpu=Get-SafeCim 'Win32_Processor'
+$osInfo=Get-SafeCim 'Win32_OperatingSystem'
+$gpu=Get-SafeCim 'Win32_VideoController'
+$bat=Get-SafeCim 'Win32_Battery'
+$brightness=Get-SafeCim 'WmiMonitorBrightness' 'root/WMI'
+[pscustomobject]@{
+ model=if($cs){([string]$cs.Manufacturer+' '+[string]$cs.Model).Trim()}else{$null}
+ os=if($osInfo){[string]$osInfo.Caption}else{'Windows'}
+ osVersion=if($osInfo){[string]$osInfo.Version}else{$null}
+ processor=if($cpu){[string]$cpu.Name}else{$null}
+ ramGb=if($cs){[math]::Round([double]$cs.TotalPhysicalMemory/1GB,1)}else{$null}
+ graphics=if($gpu){[string]$gpu.Name}else{$null}
+ batteryPercent=if($bat -and $null -ne $bat.EstimatedChargeRemaining){[int]$bat.EstimatedChargeRemaining}else{$null}
+ batteryStatus=if($bat -and $null -ne $bat.BatteryStatus){[int]$bat.BatteryStatus}else{$null}
+ brightness=if($brightness -and $null -ne $brightness.CurrentBrightness){[int]$brightness.CurrentBrightness}else{$null}
+}|ConvertTo-Json -Compress\`;
+  try {
+    const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:20000});
+    const info=JSON.parse(raw);
+    return {
+      model:String(info.model||'').slice(0,120),
+      os:String(info.os||'Windows').slice(0,100),
+      osVersion:String(info.osVersion||'').slice(0,40),
+      processor:String(info.processor||'').slice(0,140),
+      ramGb:info.ramGb!==null&&info.ramGb!==undefined&&Number.isFinite(Number(info.ramGb))?Number(info.ramGb):null,
+      graphics:String(info.graphics||'').slice(0,140),
+      batteryPercent:info.batteryPercent!==null&&info.batteryPercent!==undefined&&Number.isFinite(Number(info.batteryPercent))?Number(info.batteryPercent):null,
+      batteryStatus:info.batteryStatus!==null&&info.batteryStatus!==undefined&&Number.isFinite(Number(info.batteryStatus))?Number(info.batteryStatus):null,
+      brightness:info.brightness!==null&&info.brightness!==undefined&&Number.isFinite(Number(info.brightness))?Number(info.brightness):null
+    };
+  } catch(error) {
+    reportAgentEvent('device-info-error',error);
+    return {os:'Windows'};
+  }
 }
 function runDeviceCommand(command){
   const action=command?.action,payload=command?.payload||{};
