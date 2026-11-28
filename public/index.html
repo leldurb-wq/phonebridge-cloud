@@ -1876,21 +1876,37 @@ async function watchComputerPairing(){
 }
 $('beginPair').onclick=async()=>{
  if(pairingCode)return;
- $('beginPair').disabled=true;$('beginPair').textContent='Starting…';say('phoneMsg','Contacting the secure PhoneBridge connector on this computer.');
+ $('beginPair').disabled=true;$('beginPair').textContent='Starting…';say('phoneMsg','Checking the PhoneBridge connector on this computer…');
  try{
-  const before=await loadDevices();pairingBaseline=new Map((before||[]).map(device=>[device.id,device.lastSeenAt||null]));
+  // Check the local connector first so browser/network failures are not confused with cloud sign-in errors.
+  let health;
+  try{health=await fetch('http://127.0.0.1:32145/health',{method:'GET',cache:'no-store',credentials:'omit'});}
+  catch(cause){
+   const error=Error('Cannot reach the PhoneBridge Windows connector. Open the extracted PhoneBridge folder and run Start-PhoneBridge.cmd, then refresh this page. If Windows or Chrome asks for Local Network access, allow it.');
+   error.cause=cause;throw error;
+  }
+  if(!health.ok)throw Error('The PhoneBridge Windows connector returned HTTP '+health.status+'. Restart it with Start-PhoneBridge.cmd.');
+  const healthData=await health.json().catch(()=>({}));
+  if(!healthData.ok)throw Error('The PhoneBridge Windows connector is not ready. Restart it with Start-PhoneBridge.cmd.');
+  say('phoneMsg','Connector online. Creating your secure pairing code…');
   const accessToken=await freshAccountToken();
-  const response=await fetch('http://127.0.0.1:32145/pairing/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken}),cache:'no-store'});
+  const response=await fetch('http://127.0.0.1:32145/pairing/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken}),cache:'no-store',credentials:'omit'});
   let result={};try{result=await response.json()}catch{}
-  if(!response.ok)throw Error(result.error||'PhoneBridge connector is not running. Start the PhoneBridge background connector and try again.');
-  if(!/^\d{6}$/.test(result.pairingCode||'')||!Number.isFinite(Date.parse(result.expiresAt||'')))throw Error('The connector returned an invalid pairing code.');
+  if(!response.ok)throw Error(result.error||'The Windows connector could not create a pairing code. Restart the connector and try again.');
+  if(!/^\\d{6}$/.test(result.pairingCode||'')||!Number.isFinite(Date.parse(result.expiresAt||'')))throw Error('The connector returned an invalid pairing code.');
+  // Device-list refresh is helpful for the completion check, but must never prevent code generation.
+  const before=await loadDevices();pairingBaseline=new Map((before||[]).map(device=>[device.id,device.lastSeenAt||null]));
   pairingCode=result.pairingCode;pairingExpiresAt=Date.parse(result.expiresAt);
   $('pairingCodeDisplay').textContent=pairingCode;$('phoneCodeBox').classList.remove('hidden');$('beginPair').textContent='Code generated';
   say('phoneMsg','Enter this code in PhoneBridge on your phone, then tap Connect.');
   pairingWatchTimer=setInterval(()=>watchComputerPairing().catch(()=>{}),2500);
   pairingExpiryTimer=setInterval(()=>{if(pairingCode&&Date.now()>=pairingExpiresAt)watchComputerPairing()},1000);
   await watchComputerPairing();
- }catch(error){say('phoneMsg',error.message||'Could not start pairing.');$('beginPair').disabled=false;$('beginPair').textContent='Pair this computer'}
+ }catch(error){
+  const message=error?.message||'Could not start pairing.';
+  say('phoneMsg',message==='Failed to fetch'?'The browser could not reach the Windows connector. Make sure Start-PhoneBridge.cmd is running and allow Local Network access if prompted.':message);
+  $('beginPair').disabled=false;$('beginPair').textContent='Try pairing again';
+ }
 };
 $('approvePair').onclick=async()=>{
  const code=$('phonePairCode').value.trim();
