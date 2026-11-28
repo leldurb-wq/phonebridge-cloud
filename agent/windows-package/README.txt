@@ -16,4 +16,6 @@ The connector uses localhost and outbound HTTPS. It does not require Tailscale, 
 
 Files received from the phone are verified and saved under Documents\PhoneBridge\Incoming. Transfers use verified 8 MB chunks and support files up to 2 GB. A private diagnostic log is written to AppData\Local\PhoneBridge\Agent\connector.log. Remote mouse/keyboard input is not enabled.
 
+The connector also reports available Windows hardware details and supports remote brightness and mute controls where the computer hardware exposes those controls.
+
 Existing device credentials remain under AppData\Local\PhoneBridge\Agent.
