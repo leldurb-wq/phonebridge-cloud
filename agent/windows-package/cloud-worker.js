@@ -331,6 +331,7 @@ async function main() {
   }
   const bridge=await createLocalPairingBridge({
     origin:parsedCloudUrl.origin,
+    origins:[parsedCloudUrl.origin,'https://phonebridge-cloud.onrender.com','https://phonebridge.msbundle.store'],
     port:Number(process.env.PHONEBRIDGE_LOCAL_PORT||32145),
     createTicket:accessToken=>postJson('/api/enrollments',{deviceName:os.hostname().trim().slice(0,80)||'Windows computer'},accessToken),
     checkStatus:code=>postJson('/api/agent/enrollment-status',{code}),
