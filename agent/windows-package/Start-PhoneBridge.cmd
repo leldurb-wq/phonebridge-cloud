@@ -25,6 +25,9 @@ set "NODE_PATH=%RUNTIME_DIR%\node_modules"
 set "PHONEBRIDGE_NAUDIO_DLL=%RUNTIME_DIR%\audio\NAudio.dll"
 set "PHONEBRIDGE_AUDIO_LOOPBACK_SCRIPT=%~dp0audio-loopback.ps1"
 
+rem npm 11 requires install scripts to be explicitly allowlisted in package.json.
+> "%RUNTIME_DIR%\package.json" echo {"private":true,"allowScripts":["ffmpeg-static","@roamhq/wrtc"]}
+
 echo.
 echo PhoneBridge connector startup
 echo Node.js version:
@@ -34,12 +37,12 @@ echo.
 rem WebRTC is optional. It must never prevent pairing or file transfer from starting.
 if not exist "%RUNTIME_DIR%\node_modules\ffmpeg-static\ffmpeg.exe" (
   if "%NODE_MAJOR%"=="20" (
-    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 @roamhq/wrtc@0.10.0 --no-save --no-audit --no-fund --allow-scripts=ffmpeg-static
+    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 @roamhq/wrtc@0.10.0 --no-save --no-audit --no-fund
   ) else if "%NODE_MAJOR%"=="22" (
-    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 @roamhq/wrtc@0.10.0 --no-save --no-audit --no-fund --allow-scripts=ffmpeg-static
+    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 @roamhq/wrtc@0.10.0 --no-save --no-audit --no-fund
   ) else (
     echo Installing the optional FFmpeg screen-capture runtime...
-    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 --no-save --no-audit --no-fund --allow-scripts=ffmpeg-static
+    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 --no-save --no-audit --no-fund
   )
   if errorlevel 1 (
     echo WARNING: Optional media runtime installation failed. Pairing and file transfer will still start.
@@ -48,7 +51,7 @@ if not exist "%RUNTIME_DIR%\node_modules\ffmpeg-static\ffmpeg.exe" (
 
 if not exist "%RUNTIME_DIR%\node_modules\ffmpeg-static\ffmpeg.exe" (
   echo Retrying the optional FFmpeg installation without WebRTC...
-  call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 --no-save --no-audit --no-fund --allow-scripts=ffmpeg-static
+  call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 --no-save --no-audit --no-fund
   if errorlevel 1 echo WARNING: FFmpeg could not be installed. Pairing and file transfer will still work.
 )
 if not exist "%RUNTIME_DIR%\node_modules\ffmpeg-static\ffmpeg.exe" (
