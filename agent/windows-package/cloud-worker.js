@@ -95,13 +95,84 @@ $brightness=Get-SafeCim 'WmiMonitorBrightness' 'root/WMI'
       graphics:String(info.graphics||'').slice(0,140),
       batteryPercent:info.batteryPercent!==null&&info.batteryPercent!==undefined&&Number.isFinite(Number(info.batteryPercent))?Number(info.batteryPercent):null,
       batteryStatus:info.batteryStatus!==null&&info.batteryStatus!==undefined&&Number.isFinite(Number(info.batteryStatus))?Number(info.batteryStatus):null,
-      brightness:info.brightness!==null&&info.brightness!==undefined&&Number.isFinite(Number(info.brightness))?Number(info.brightness):null
+      brightness:info.brightness!==null&&info.brightness!==undefined&&Number.isFinite(Number(info.brightness))?Number(info.brightness):null,
+      volume:(()=>{try{return getWindowsVolume()}catch{return null}})()
     };
   } catch(error) {
     reportAgentEvent('device-info-error',error);
     return {os:'Windows'};
   }
 }
+
+const AUDIO_VOLUME_PS = String.raw`$ErrorActionPreference='Stop'
+$src=@'
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+class PBMMDeviceEnumerator {}
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface PBIMMDeviceEnumerator {
+ [PreserveSig] int EnumAudioEndpoints(int dataFlow,int stateMask,IntPtr devices);
+ [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow,int role,out PBIMMDevice device);
+ [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id,out PBIMMDevice device);
+ [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr client);
+ [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr client);
+}
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface PBIMMDevice {
+ [PreserveSig] int Activate(ref Guid iid,int clsCtx,IntPtr activationParams,[MarshalAs(UnmanagedType.Interface)] out PBIAudioEndpointVolume endpoint);
+ [PreserveSig] int OpenPropertyStore(int access,IntPtr properties);
+ [PreserveSig] int GetId(out IntPtr id);
+ [PreserveSig] int GetState(out int state);
+}
+[ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface PBIAudioEndpointVolume {
+ [PreserveSig] int RegisterControlChangeNotify(IntPtr notify);
+ [PreserveSig] int UnregisterControlChangeNotify(IntPtr notify);
+ [PreserveSig] int GetChannelCount(out uint count);
+ [PreserveSig] int SetMasterVolumeLevel(float level,Guid context);
+ [PreserveSig] int SetMasterVolumeLevelScalar(float level,Guid context);
+ [PreserveSig] int GetMasterVolumeLevel(out float level);
+ [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+ [PreserveSig] int SetChannelVolumeLevel(uint channel,float level,Guid context);
+ [PreserveSig] int SetChannelVolumeLevelScalar(uint channel,float level,Guid context);
+ [PreserveSig] int GetChannelVolumeLevel(uint channel,out float level);
+ [PreserveSig] int GetChannelVolumeLevelScalar(uint channel,out float level);
+ [PreserveSig] int SetMute(bool mute,Guid context);
+ [PreserveSig] int GetMute(out bool mute);
+ [PreserveSig] int GetVolumeStepInfo(out uint step,out uint stepCount);
+ [PreserveSig] int VolumeStepUp(Guid context);
+ [PreserveSig] int VolumeStepDown(Guid context);
+ [PreserveSig] int QueryHardwareSupport(out uint mask);
+ [PreserveSig] int GetVolumeRange(out float min,out float max,out float increment);
+}
+public static class PBSystemVolume {
+ static PBIAudioEndpointVolume Endpoint() {
+  var enumerator=(PBIMMDeviceEnumerator)(new PBMMDeviceEnumerator());
+  PBIMMDevice device; Marshal.ThrowExceptionForHR(enumerator.GetDefaultAudioEndpoint(0,1,out device));
+  Guid iid=typeof(PBIAudioEndpointVolume).GUID; PBIAudioEndpointVolume endpoint;
+  Marshal.ThrowExceptionForHR(device.Activate(ref iid,23,IntPtr.Zero,out endpoint));
+  return endpoint;
+ }
+ public static int Get() { var e=Endpoint(); float v; Marshal.ThrowExceptionForHR(e.GetMasterVolumeLevelScalar(out v)); return (int)Math.Round(v*100); }
+ public static int Set(int value) { var e=Endpoint(); Marshal.ThrowExceptionForHR(e.SetMasterVolumeLevelScalar(Math.Max(0,Math.Min(100,value))/100f,Guid.Empty)); return Get(); }
+}
+'@
+if (-not ('PBSystemVolume' -as [type])) { Add-Type -TypeDefinition $src }
+`
+function getWindowsVolume(){
+  const script=AUDIO_VOLUME_PS+";[PBSystemVolume]::Get()";
+  const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:10000});
+  const value=Number(String(raw).trim());if(!Number.isFinite(value))throw new Error('Windows did not return the current volume.');return Math.max(0,Math.min(100,Math.round(value)));
+}
+function setWindowsVolume(value){
+  const target=Math.max(0,Math.min(100,Math.round(Number(value))));
+  if(!Number.isFinite(target))throw new Error('Choose a volume between 0 and 100.');
+  const script=AUDIO_VOLUME_PS+";[PBSystemVolume]::Set("+target+")";
+  const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:10000});
+  const actual=Number(String(raw).trim());if(!Number.isFinite(actual))throw new Error('Windows did not confirm the volume change.');return Math.max(0,Math.min(100,Math.round(actual)));
+}
+
 function runDeviceCommand(command){
   const action=command?.action,payload=command?.payload||{};
   if(action==='set_brightness'){
@@ -112,10 +183,8 @@ function runDeviceCommand(command){
     return JSON.parse(raw);
   }
   if(action==='volume_adjust'){
-    const delta=Math.max(-100,Math.min(100,Math.round(Number(payload.delta)||0))),key=delta>0?0xAF:0xAE,count=Math.min(50,Math.ceil(Math.abs(delta)/2));
-    if(count){const script="Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class PBVolumeKeys{[DllImport(\\\"user32.dll\\\")]public static extern void keybd_event(byte bVk,byte bScan,uint dwFlags,UIntPtr dwExtraInfo);}' -ErrorAction SilentlyContinue;1.."+count+"|ForEach-Object{[PBVolumeKeys]::keybd_event("+key+",0,0,[UIntPtr]::Zero);[PBVolumeKeys]::keybd_event("+key+",0,2,[UIntPtr]::Zero);Start-Sleep -Milliseconds 35}";
-      execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:8000});}
-    return{action,delta};
+    const actual=setWindowsVolume(payload.value);
+    return{action,volume:actual};
   }
   if(['volume_up','volume_down','volume_mute'].includes(action)){
     const keys={volume_up:0xAF,volume_down:0xAE,volume_mute:0xAD},key=keys[action];
