@@ -1316,6 +1316,53 @@ body[data-page="welcome"] .cosmos-bottom-index{grid-column:2}
 .about-device-message{margin:0;color:#789cba;font-size:9px;line-height:1.6;min-height:14px}
 @media(max-width:620px){.about-device-panel{padding:12px}.device-quick-controls button{flex:1 1 calc(50% - 7px)}}
 </style>
+<style id="about-device-fit-polish">
+/* About Device: compact, contained layout with clear touch controls */
+#aboutDevicePage{width:min(100%,980px);max-width:980px;margin:0 auto;padding:clamp(12px,3vw,28px) clamp(10px,2.5vw,22px) 34px;overflow-x:hidden}
+#aboutDevicePage *{box-sizing:border-box;min-width:0}
+#aboutDevicePage .about-device-page-heading{margin:0 0 16px}
+#aboutDevicePage .about-device-page-heading h2{font-size:clamp(27px,5vw,40px);line-height:1.08;margin:8px 0}
+#aboutDevicePage .about-device-page-heading p{font-size:12px;line-height:1.6;margin:0}
+#aboutDevicePage .session-review-list{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;width:100%}
+#aboutDevicePage .about-device-card{width:100%;max-width:100%;padding:clamp(12px,2.5vw,20px);gap:12px;overflow:hidden}
+#aboutDevicePage .about-device-card .session-review-card-top{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center}
+#aboutDevicePage .about-device-card .session-review-device-copy h2{font-size:clamp(14px,3vw,17px);overflow-wrap:anywhere}
+#aboutDevicePage .about-device-card .session-review-card-top .btn{min-height:38px;padding:7px 11px;border-radius:10px;font-size:10px;white-space:nowrap}
+#aboutDevicePage .about-device-panel{width:100%;padding:clamp(11px,2vw,16px);gap:12px;border-radius:14px}
+#aboutDevicePage .about-device-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#aboutDevicePage .about-device-stats>div{min-width:0;padding:10px;border-radius:11px}
+#aboutDevicePage .about-device-stats strong{font-size:clamp(17px,4vw,21px);overflow-wrap:anywhere}
+#aboutDevicePage .about-device-stats span{overflow-wrap:anywhere;line-height:1.45}
+#aboutDevicePage .about-device-specs{display:grid;gap:7px;min-width:0}
+#aboutDevicePage .about-device-specs>small{font-size:9px;letter-spacing:1px;color:#83a9c9}
+#aboutDevicePage .about-device-specs>strong{font-size:13px;overflow-wrap:anywhere;color:#e8f8ff}
+#aboutDevicePage .about-device-specs>div{display:flex;flex-wrap:wrap;gap:6px}
+#aboutDevicePage .about-device-specs>div>span{display:block;max-width:100%;padding:7px 9px;border:1px solid #244665;border-radius:9px;background:#071326;color:#b9d9f2;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+#aboutDevicePage .device-power-options{min-width:0;gap:8px;margin:0}
+#aboutDevicePage .device-power-options>small{font-size:9px;letter-spacing:1.1px}
+#aboutDevicePage .device-quick-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+#aboutDevicePage .device-quick-controls button{width:100%;min-width:0;min-height:42px;padding:9px 8px;border-radius:11px;font-size:10px;font-weight:800;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+#aboutDevicePage .device-quick-controls button:active{transform:scale(.98)}
+#aboutDevicePage .brightness-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;padding:11px 12px;border:1px solid #244665;border-radius:11px;background:#071326;font-size:11px}
+#aboutDevicePage .brightness-control output{font-size:11px;white-space:nowrap}
+#aboutDevicePage .brightness-control input{grid-column:1/-1;width:100%;min-width:0;margin:3px 0;accent-color:#38baff}
+#aboutDevicePage .about-device-message{padding:9px 10px;border-radius:9px;background:#071326;overflow-wrap:anywhere}
+@media(max-width:520px){
+ #aboutDevicePage{padding:10px 10px 26px}
+ #aboutDevicePage .about-device-card{padding:12px}
+ #aboutDevicePage .about-device-card .session-review-card-top{grid-template-columns:36px minmax(0,1fr) auto;gap:8px}
+ #aboutDevicePage .about-device-card .session-review-device-icon{width:36px;height:36px;flex-basis:36px;border-radius:11px}
+ #aboutDevicePage .about-device-card .session-review-card-top .btn{min-height:36px;padding:6px 9px;font-size:9px}
+ #aboutDevicePage .about-device-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #aboutDevicePage .device-quick-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:350px){
+ #aboutDevicePage .about-device-card .session-review-card-top{grid-template-columns:34px minmax(0,1fr)}
+ #aboutDevicePage .about-device-card .session-review-card-top .btn{grid-column:1/-1;width:100%}
+ #aboutDevicePage .about-device-stats{grid-template-columns:minmax(0,1fr)}
+ #aboutDevicePage .device-quick-controls{grid-template-columns:minmax(0,1fr)}
+}
+</style>
 </head>
 <body data-page="overview"><section id="accountGate" aria-labelledby="accountGateTitle"><div class="account-auth-card"><div class="account-auth-brand"><div class="account-auth-mark">PB</div><div><b>Phone Bridge</b><small>YOUR PRIVATE ACCOUNT</small></div></div><h1 id="accountGateTitle">Welcome to Phone Bridge</h1><p id="authDescription">Sign in to open your Phone Bridge workspace.</p><form id="accountLoginForm"><label for="accountLoginEmail">Email address</label><input id="accountLoginEmail" type="email" autocomplete="username" required placeholder="you@example.com"><label for="accountLoginPassword">Password</label><input id="accountLoginPassword" type="password" autocomplete="current-password" required placeholder="Your password"><button id="accountLoginButton" type="submit">Sign in</button></form><form id="accountRegisterForm" hidden><label for="registerEmail">Email address</label><input id="registerEmail" type="email" autocomplete="email" required placeholder="you@example.com"><label for="registerPassword">Password</label><input id="registerPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"><button id="registerButton" type="submit">Create account</button></form><form id="accountRecoveryForm" hidden><label for="recoveryEmail">Email address</label><input id="recoveryEmail" type="email" autocomplete="email" required placeholder="you@example.com"><button id="recoveryButton" type="submit">Send password recovery email</button></form><form id="passwordUpdateForm" hidden><label for="recoveryPassword">New password</label><input id="recoveryPassword" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Update password</button></form><form id="phoneAuthForm" hidden><label for="accountPhone">Phone number</label><input id="accountPhone" type="tel" autocomplete="tel" placeholder="+1 555 010 1234" required><label for="phoneOtp" id="phoneOtpLabel" hidden>Verification code</label><input id="phoneOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="SMS code" hidden><button id="phoneAuthButton" type="submit">Send sign-in code</button></form><button class="account-auth-link" id="googleAuthButton" type="button">Continue with Google</button><div id="accountAuthMessage" class="account-auth-message" role="status" aria-live="polite">Checking account service?</div><div class="account-auth-links"><button class="account-auth-link" type="button" data-auth-view="login">Sign in</button><button class="account-auth-link" type="button" data-auth-view="register">Create account</button><button class="account-auth-link" type="button" data-auth-view="recovery">Forgot password?</button><button class="account-auth-link" type="button" data-auth-view="phone">Use phone</button></div></div></section><div class="launch-screen" id="launchScreen" aria-hidden="true"><div class="launch-symbol"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M17 51C25 17 75 17 83 51" stroke="#78DDF2" stroke-width="6" stroke-linecap="round"/><path d="M17 51V78M83 51V78M10 80H90" stroke="#4B9DFA" stroke-width="5" stroke-linecap="round"/><circle cx="17" cy="51" r="6" fill="#D9F7FF"/><circle cx="50" cy="26" r="6" fill="#D9F7FF"/><circle cx="83" cy="51" r="6" fill="#D9F7FF"/></svg></div><strong>Phone Bridge</strong><span>Your devices. Your private workspace.</span><div class="launch-progress"></div></div><a class="skip-link" href="#mainContent">Skip to main content</a><main class="shell" id="mainContent">
 <header class="topbar">
