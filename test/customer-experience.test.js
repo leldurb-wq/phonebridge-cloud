@@ -10,10 +10,10 @@ const html=()=>fs.readFileSync(path.join(root,'public/index.html'),'utf8');
 
 test('cloud entrypoint presents the refreshed customer PhoneBridge navigation and welcome flow',()=>{
  const page=html();
- for(const label of ['Welcome','Overview','Pair a device','Computer','File transfer','Drive','Audio player','Video player','Sync','Workspace','Help & privacy','Setup','Security'])assert.match(page,new RegExp('>'+label+'(?: player)?<\/a>','i'));
+ for(const label of ['Welcome','Overview','Pair a device','Computer','About Device','File transfer','Drive','Audio player','Video player','Sync','Workspace','Help & privacy','Setup','Security'])assert.match(page,new RegExp('>'+label+'(?: player)?<\/a>','i'));
  assert.match(page,/id="mainContent"/);assert.match(page,/id="accountGate"/);assert.match(page,/id="cloudStageNotice"/);
  assert.ok(page.includes("const pageNames=['welcome','session','pairing','overview'"));assert.ok(page.includes("renderCurrentSessions(initialDevices);const requested=location.hash.slice(1);showPage(initialDevices===null||initialDevices?.length?'session':pageNames.includes(requested)?requested:'welcome')"));
- for(const feature of ['computer','transfer','library','sync','notes','audio','video','pairing','setup','help'])assert.match(page,new RegExp('data-page-link="'+feature+'"'));
+ for(const feature of ['computer','about-device','transfer','library','sync','notes','audio','video','pairing','setup','help'])assert.match(page,new RegExp('data-page-link="'+feature+'"'));
  assert.match(page,/welcomePairButton/);assert.match(page,/feature-open/);assert.match(page,/PHONE-FIRST DASHBOARD/);assert.doesNotMatch(page,/Dual AI|AI Control Room|Agent Console|openAgentConsole/);
 });
 
@@ -24,8 +24,8 @@ test('post-pairing opens the cinematic feature workspace only after a fresh onli
  assert.match(page,/const baseline=new Map\(\(before\|\|\[\]\)\.map\(device=>\[device\.id,device\.lastSeenAt\|\|null\]\)\)/);
  assert.match(page,/showPage\('overview'\);toast\(online\.name\+' connected\. Your workspace is ready\.'\)/);
  assert.match(page,/class="pbx-feature-grid"/);
- assert.equal((page.match(/class="pbx-feature(?: is-limited)?"/g)||[]).length,11);
- for(const feature of ['File transfer','Private Drive','My devices','Audio files','Video files','Secure pairing','Help & privacy','Folder sync','Workspace notes','Screen access','Security controls'])assert.ok(page.includes('<strong>'+feature+'</strong>'),feature+' appears in the workspace');
+ assert.equal((page.match(/class="pbx-feature(?: is-limited)?"/g)||[]).length,12);
+ for(const feature of ['File transfer','Private Drive','My devices','About Device','Audio files','Video files','Secure pairing','Help & privacy','Folder sync','Workspace notes','Screen access','Security controls'])assert.ok(page.includes('<strong>'+feature+'</strong>'),feature+' appears in the workspace');
  assert.match(page,/<a class="pbx-feature" href="#computer" data-page-link="computer"><span class="pbx-feature-top"><i>▣<\/i><b class="pbx-status is-live">CONNECTOR REQUIRED<\/b><\/span><span><strong>Screen access<\/strong>/);
  assert.match(page,/@keyframes pbx-orbit/);assert.match(page,/@keyframes pbx-card-enter/);assert.match(page,/pbx-workspace-enter/);
  assert.match(page,/body\[data-page\]:not\(\[data-page="overview"\]\) #workspace>#dynamicWorkspace/);
@@ -36,7 +36,7 @@ test('workspace feature pages share a back-to-workspace control',()=>{
  const page=html();
  assert.match(page,/<div class="workspace-backbar" aria-label="Workspace navigation">[\s\S]*?href="#overview" data-page-link="overview" aria-label="Back to PhoneBridge workspace"[\s\S]*?BACK TO WORKSPACE/);
  const backStyle=page.slice(page.indexOf('id="pbx-workspace-back-navigation"'),page.indexOf('</style>',page.indexOf('id="pbx-workspace-back-navigation"')));
- for(const route of ['transfer','library','computer','help','pairing','session','audio','video','sync','notes','security','setup'])assert.ok(backStyle.includes('body[data-page="'+route+'"] .workspace-backbar'),route+' page displays the back control');
+ for(const route of ['transfer','library','computer','about-device','help','pairing','session','audio','video','sync','notes','security','setup'])assert.ok(backStyle.includes('body[data-page="'+route+'"] .workspace-backbar'),route+' page displays the back control');
  assert.match(page,/document\.querySelectorAll\('\[data-page-link\]'\)\.forEach\(a=>a\.addEventListener\('click',e=>\{e\.preventDefault\(\);showPage\(a\.dataset\.pageLink\)\}\)\)/);
  assert.match(backStyle,/\.workspace-back-button\{[\s\S]*background:linear-gradient\(120deg,#102b43,#0a1a2d\)/);
 });
