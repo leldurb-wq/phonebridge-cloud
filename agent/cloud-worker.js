@@ -72,6 +72,8 @@ $osInfo=Get-SafeCim 'Win32_OperatingSystem'
 $gpu=Get-SafeCim 'Win32_VideoController'
 $bat=Get-SafeCim 'Win32_Battery'
 $brightness=Get-SafeCim 'WmiMonitorBrightness' 'root/WMI'
+$wifi=Get-NetAdapter -Name 'Wi-Fi' -ErrorAction SilentlyContinue
+$bt=Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue|Where-Object {$_.InstanceId -like 'USB\\VID_0A5C&PID_21E6*'}|Select-Object -First 1
 [pscustomobject]@{
  model=if($cs){([string]$cs.Manufacturer+' '+[string]$cs.Model).Trim()}else{$null}
  os=if($osInfo){[string]$osInfo.Caption}else{'Windows'}
@@ -82,6 +84,9 @@ $brightness=Get-SafeCim 'WmiMonitorBrightness' 'root/WMI'
  batteryPercent=if($bat -and $null -ne $bat.EstimatedChargeRemaining){[int]$bat.EstimatedChargeRemaining}else{$null}
  batteryStatus=if($bat -and $null -ne $bat.BatteryStatus){[int]$bat.BatteryStatus}else{$null}
  brightness=if($brightness -and $null -ne $brightness.CurrentBrightness){[int]$brightness.CurrentBrightness}else{$null}
+ wifiStatus=if($wifi){[string]$wifi.Status}else{'Unavailable'}
+ wifiEnabled=if($wifi){[bool]($wifi.AdminStatus -eq 'Up')}else{$false}
+ bluetoothAdapter=if($bt){[string]$bt.Status}else{'Unavailable'}
 }|ConvertTo-Json -Compress`;
   try {
     const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,stdio:'pipe',timeout:20000});
@@ -96,7 +101,10 @@ $brightness=Get-SafeCim 'WmiMonitorBrightness' 'root/WMI'
       batteryPercent:info.batteryPercent!==null&&info.batteryPercent!==undefined&&Number.isFinite(Number(info.batteryPercent))?Number(info.batteryPercent):null,
       batteryStatus:info.batteryStatus!==null&&info.batteryStatus!==undefined&&Number.isFinite(Number(info.batteryStatus))?Number(info.batteryStatus):null,
       brightness:info.brightness!==null&&info.brightness!==undefined&&Number.isFinite(Number(info.brightness))?Number(info.brightness):null,
-      volume:(()=>{try{return getWindowsVolume()}catch{return null}})()
+      volume:(()=>{try{return getWindowsVolume()}catch{return null}})(),
+      wifiStatus:String(info.wifiStatus||'Unavailable'),
+      wifiEnabled:info.wifiEnabled===true,
+      bluetoothAdapter:String(info.bluetoothAdapter||'Unavailable')
     };
   } catch(error) {
     reportAgentEvent('device-info-error',error);
