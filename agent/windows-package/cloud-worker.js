@@ -10,8 +10,7 @@ const { normalizeCredentials, readCredentials, writeCredentials, uuidPattern, to
 const { runReconnectLoop } = require('./reconnect-loop');
 const { createLocalPairingBridge } = require('./local-pairing-bridge');
 const { receiveTransfer } = require('./file-transfer');
-const { startScreenCaptureStream } = require('./screen-capture');
-const { answerScreenOffer } = require('./webrtc-screen');
+// Screen capture and WebRTC are optional. Load them only when their features are used.
 
 const cloudUrl = process.env.PHONEBRIDGE_CLOUD_URL || '';
 let parsedCloudUrl;
@@ -361,12 +360,21 @@ async function main() {
       screenUploadBusy=false;
       if(latestScreenFrame&&!screenRetryTimer)void publishScreenFrame(latestScreenFrame);
     }
-  }  const screenCapturePublisher=startScreenCaptureStream({
-    frameRate:10,
-    onFrame:frame=>{void publishScreenFrame(frame)},
-    onError:error=>reportAgentEvent('screen-capture',error)
-  });
-  process.once('exit',()=>screenCapturePublisher.stop());
+  }
+  let screenCapturePublisher=null;
+  try {
+    const { startScreenCaptureStream } = require('./screen-capture');
+    screenCapturePublisher=startScreenCaptureStream({
+      frameRate:10,
+      onFrame:frame=>{void publishScreenFrame(frame)},
+      onError:error=>reportAgentEvent('screen-capture',error)
+    });
+    reportAgentEvent('screen-capture-ready');
+  } catch(error) {
+    reportAgentEvent('screen-capture-unavailable',error);
+  }
+  process.once('exit',()=>{try{screenCapturePublisher?.stop()}catch{}});
+  let answerScreenOffer=null,webrtcLoadErrorReported=false;
   let activeRtcScreen=null,activeRtcSessionId=null,rtcPollBusy=false,rtcPollTimer=null;
   async function pollWebRtcScreen(){
     if(rtcPollBusy)return;
@@ -385,6 +393,13 @@ async function main() {
           activeRtcScreen.close();activeRtcScreen=null;activeRtcSessionId=null;
         }
         if(activeRtcScreen){activeRtcScreen.close();activeRtcScreen=null;activeRtcSessionId=null;}
+        if(!answerScreenOffer){
+          try { ({answerScreenOffer}=require('./webrtc-screen')); }
+          catch(error){
+            if(!webrtcLoadErrorReported){reportAgentEvent('webrtc-runtime-unavailable',error);webrtcLoadErrorReported=true;}
+            return;
+          }
+        }
         const rtc=await answerScreenOffer({offer:pending.offer,ffmpegPath:require('ffmpeg-static'),frameRate:Number(process.env.PHONEBRIDGE_SCREEN_FPS)||20,width:pending.width||1280,height:pending.height||720,onError:error=>reportAgentEvent('webrtc-screen',error)});
         activeRtcScreen=rtc;activeRtcSessionId=pending.sessionId;
         await postJson('/api/agent/screen/webrtc/answer',{deviceId:current.deviceId,sessionId:pending.sessionId,answer:rtc.answer},current.agentToken);
