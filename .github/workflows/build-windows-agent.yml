@@ -1,0 +1,38 @@
+name: Build Windows Agent Package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "agent/windows-package/**"
+      - "agent/build-windows-package.ps1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate Windows agent JavaScript
+        shell: pwsh
+        run: |
+          node --check agent/windows-package/cloud-worker.js
+          node --check agent/windows-package/local-pairing-bridge.js
+          node --check agent/windows-package/file-transfer.js
+
+      - name: Build downloadable ZIP
+        shell: pwsh
+        run: ./agent/build-windows-package.ps1
+
+      - name: Publish updated ZIP
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Build updated Windows agent ZIP"
+          file_pattern: public/downloads/PhoneBridge-Agent-Windows.zip
