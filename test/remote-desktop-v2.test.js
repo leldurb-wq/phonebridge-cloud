@@ -25,6 +25,16 @@ test('PhoneBridge embeds the licensed noVNC client and opens owner-scoped remote
  assert.match(workspace,/window\.rotateScreen=function/);
  assert.doesNotMatch(client,/window\.rotateScreen\s*=/);
  assert.match(client,/credentialsrequired/);
+ assert.match(client,/remoteDesktopPassword/);
+ const setup=fs.readFileSync(path.join(root,'agent/windows-package/Install-RemoteDesktop.ps1'),'utf8');
+ const worker=fs.readFileSync(path.join(root,'agent/windows-package/cloud-worker.js'),'utf8');
+ assert.match(setup,/Get-FileHash[\s\S]*SHA256/);
+ assert.match(setup,/LoopbackOnly='1'/);
+ assert.match(setup,/HTTPPortNumber='0'/);
+ assert.match(setup,/ProtectedData\]::Protect\([\s\S]*DataProtectionScope\]::LocalMachine/);
+ assert.match(worker,/ProtectedData\]::Unprotect\([\s\S]*DataProtectionScope\]::LocalMachine/);
+ assert.match(setup,/Get-NetTCPConnection/);
+ assert.match(setup,/UltraVNC_1832_x64_Setup\.exe/);
  assert.match(workspace,/frame\.querySelector\('canvas'\)/);
  assert.match(workspace,/canvas\.toBlob/);
 });

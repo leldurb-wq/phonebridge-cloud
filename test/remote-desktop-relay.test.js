@@ -25,14 +25,20 @@ test('remote desktop relay authenticates the agent, scopes viewer tickets, forwa
 
  stage='agent connecting';
  const agent=new WebSocket(origin.replace('http:','ws:')+'/api/remote-desktop/agent?deviceId='+deviceId,{headers:{Authorization:'Bearer '+token}});
- agent.on('message',(data,binary)=>agentMessages.push({binary,text:binary?'<binary>':data.toString()}));
+ agent.on('message',(data,binary)=>{
+   const text=data.toString();
+   agentMessages.push({binary,text:binary?'<binary>':text});
+   if(!binary){let control;try{control=JSON.parse(text)}catch(_){}
+     if(control?.type==='get-password')agent.send(JSON.stringify({type:'password-response',requestId:control.requestId,password:'Abc123xy'}));
+   }
+ });
  await new Promise((resolve,reject)=>{agent.once('open',resolve);agent.once('error',reject)});
  stage='agent connected';
 
  const denied=await fetch(origin+'/api/remote-desktop/tickets',{method:'POST',headers:{'content-type':'application/json','x-test-user':'intruder'},body:JSON.stringify({deviceId})});
  assert.equal(denied.status,404);
  const response=await fetch(origin+'/api/remote-desktop/tickets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({deviceId})});
- assert.equal(response.status,201);const {ticket}=await response.json();stage='owner ticket created';
+ assert.equal(response.status,201);const {ticket,password}=await response.json();assert.equal(password,'Abc123xy');stage='owner ticket and password created';
 
  const connectPromise=new Promise(resolve=>agent.once('message',(data,binary)=>resolve({data:data.toString(),binary})));
  const viewer=new WebSocket(origin.replace('http:','ws:')+'/api/remote-desktop/viewer?ticket='+encodeURIComponent(ticket));

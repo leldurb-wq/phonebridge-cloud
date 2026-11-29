@@ -80,6 +80,13 @@ if not exist "%RUNTIME_DIR%\audio\NAudio.dll" (
   if errorlevel 1 echo NOTE: System audio is unavailable. Pairing and screen video can still work.
 )
 
+echo Setting up the secure remote desktop host (first run only)...
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install-RemoteDesktop.ps1"
+if errorlevel 1 (
+  echo WARNING: Remote desktop host setup did not complete. Pairing and file transfer will still start.
+  echo You can retry by running Start-PhoneBridge.cmd again and approving the Windows permission prompt.
+)
+
 echo Starting the PhoneBridge connector...
 wscript.exe //B //Nologo "%~dp0Start-PhoneBridge-Background.vbs" "%NODE_EXE%" "%~dp0cloud-worker.js"
 

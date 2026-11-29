@@ -13,6 +13,7 @@ function installRemoteDesktopRelay({ app, httpServer, crypto, supabaseAdmin, req
   const agents = new Map();
   const viewers = new Map();
   const tickets = new Map();
+  const pendingPasswordRequests = new Map();
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD, perMessageDeflate: false });
 
   const expireTickets = () => {
@@ -32,9 +33,25 @@ function installRemoteDesktopRelay({ app, httpServer, crypto, supabaseAdmin, req
       if (!await hasDeviceAccess(user.id, deviceId)) return res.status(404).json({ ok: false, error: 'That computer is not paired to this account.' });
       const agent = agents.get(deviceId);
       if (!agent || agent.readyState !== WebSocket.OPEN) return res.status(409).json({ ok: false, error: 'The Windows connector is not connected for remote desktop yet.' });
+      const requestId = crypto.randomBytes(16).toString('hex');
+      const password = await new Promise(resolve => {
+        const timer = setTimeout(() => {
+          pendingPasswordRequests.delete(requestId);
+          resolve(null);
+        }, 12000);
+        pendingPasswordRequests.set(requestId, value => {
+          clearTimeout(timer);
+          pendingPasswordRequests.delete(requestId);
+          resolve(value);
+        });
+        agent.send(JSON.stringify({ type: 'get-password', requestId }));
+      });
+      if (typeof password !== 'string' || !/^[A-Za-z0-9]{8}$/.test(password)) {
+        return res.status(409).json({ ok: false, error: 'Remote desktop is not configured on this computer yet. Start the latest PhoneBridge Windows connector and try again.' });
+      }
       const ticket = crypto.randomBytes(32).toString('base64url');
       tickets.set(ticket, { userId: user.id, deviceId, expiresAt: Date.now() + TICKET_TTL });
-      return res.status(201).json({ ok: true, ticket, expiresAt: new Date(Date.now() + TICKET_TTL).toISOString() });
+      return res.status(201).json({ ok: true, ticket, password, expiresAt: new Date(Date.now() + TICKET_TTL).toISOString() });
     } catch (_) {
       return res.status(503).json({ ok: false, error: 'Could not open a private remote desktop session.' });
     }
@@ -69,6 +86,11 @@ function installRemoteDesktopRelay({ app, httpServer, crypto, supabaseAdmin, req
             if (!isBinary) {
               let control;
               try { control = JSON.parse(data.toString()); } catch (_) { return ws.close(1003, 'Invalid relay control message'); }
+              if (control.type === 'password-response' && typeof control.requestId === 'string') {
+                const resolvePassword = pendingPasswordRequests.get(control.requestId);
+                if (resolvePassword) resolvePassword(typeof control.password === 'string' ? control.password : null);
+                return;
+              }
               const viewer = viewers.get(deviceId);
               if (control.type === 'ready' && viewer?.readyState === WebSocket.OPEN) {
                 viewer.phoneBridgeReady = true;
@@ -169,6 +191,8 @@ function installRemoteDesktopRelay({ app, httpServer, crypto, supabaseAdmin, req
       agents.clear();
       viewers.clear();
       tickets.clear();
+      for (const resolve of pendingPasswordRequests.values()) resolve(null);
+      pendingPasswordRequests.clear();
       wss.close();
     },
     closeViewer(deviceId, userId) {

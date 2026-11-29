@@ -26,6 +26,13 @@ const credentialDir = process.env.PHONEBRIDGE_AGENT_CONFIG_DIR ||
   path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.phonebridge'), 'PhoneBridge', 'Agent');
 const credentialPath = path.join(credentialDir, 'cloud-device.json');
 const logPath = path.join(credentialDir, 'connector.log');
+const remoteDesktopPasswordPath = path.join(credentialDir, 'remote-desktop-password.dpapi');
+function getRemoteDesktopPassword() {
+  if (process.platform !== 'win32' || !fs.existsSync(remoteDesktopPasswordPath)) return '';
+  const script = 'Add-Type -AssemblyName System.Security; $protected=[Convert]::FromBase64String((Get-Content -Raw -LiteralPath $args[0]).Trim()); $plain=[Security.Cryptography.ProtectedData]::Unprotect($protected,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine); [Text.Encoding]::UTF8.GetString($plain)';
+  const value = execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-Command',script,remoteDesktopPasswordPath], { encoding:'utf8', windowsHide:true, stdio:'pipe', timeout:8000 }).trim();
+  return /^[A-Za-z0-9]{8}$/.test(value) ? value : '';
+}
 fs.mkdirSync(credentialDir,{recursive:true});
 if (fs.lstatSync(credentialDir).isSymbolicLink()) throw new Error('Agent credential directory must not be a symbolic link.');
 function reportAgentEvent(event,error){
@@ -338,7 +345,7 @@ async function main() {
     onApproved:code=>redeemApprovedCode(code,activeCredentials)
   });
   if(!credentials)credentials=await waitForPairingCredentials();
-  const remoteDesktopClient=startRemoteDesktopClient({cloudUrl:parsedCloudUrl.origin,getCredentials:()=>activeCredentials,report:reportAgentEvent});
+  const remoteDesktopClient=startRemoteDesktopClient({cloudUrl:parsedCloudUrl.origin,getCredentials:()=>activeCredentials,getPassword:getRemoteDesktopPassword,report:reportAgentEvent});
   process.once('exit',()=>remoteDesktopClient.close());
   let screenUploadBusy=false,latestScreenFrame=null,screenRetryTimer=null;
   async function publishScreenFrame(frame){
