@@ -1,0 +1,107 @@
+/* PhoneBridge — TwinDesk-style application shell.
+   Keeps PhoneBridge account, routing and feature IDs; changes presentation only. */
+:root{color-scheme:dark;--td-bg:#111820;--td-sidebar:#0b131d;--td-panel:#172330;--td-line:#26394b;--td-text:#e8f1fa;--td-muted:#91a5b8;--td-accent:#2699e8;--td-accent-soft:#12334d}
+html,body{min-height:100%;background:var(--td-bg);color:var(--td-text)}
+body{background:radial-gradient(ellipse at 75% -20%,#1b5b8b25,transparent 42%),var(--td-bg)!important;color:var(--td-text)!important}
+body:before{opacity:.1!important;background-image:linear-gradient(#8fcfff0a 1px,transparent 1px),linear-gradient(90deg,#8fcfff0a 1px,transparent 1px)!important;background-size:56px 56px!important}
+.shell{width:auto!important;max-width:none!important;margin:0!important;padding:0 30px 42px 258px!important}
+.topbar{position:sticky!important;top:0!important;z-index:35!important;margin:0 -30px 0 -228px!important;padding:13px 30px 13px 250px!important;min-height:72px;background:#0b131df2!important;border-bottom:1px solid var(--td-line)!important;backdrop-filter:blur(18px)!important}
+.brand{position:fixed!important;left:18px!important;top:13px!important;z-index:45!important;width:214px!important;gap:11px!important}
+.logo{width:42px!important;height:42px!important;border-radius:11px!important;background:linear-gradient(145deg,#70caff,#1479c7)!important;color:#061827!important;box-shadow:0 5px 20px #0879c733!important;font-size:18px!important;animation:none!important}
+.brand strong{font-size:16px!important;color:#edf6ff!important;letter-spacing:-.25px!important}
+.brand small{font-size:9px!important;letter-spacing:1.3px!important;color:#7f9bb4!important}
+.top-actions{gap:8px!important;flex-wrap:wrap;justify-content:flex-end}
+.status{border-color:#2e9b7550!important;background:#103326!important;color:#80e0b7!important}
+.role,.pill{border-color:#2a4963!important;background:#122538!important;color:#9bcdf1!important}
+.nav:not([hidden]){position:fixed!important;z-index:32!important;left:12px!important;top:72px!important;bottom:12px!important;width:224px!important;max-height:none!important;overflow-y:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:3px!important;padding:16px 10px 18px!important;margin:0!important;border:1px solid #203448!important;border-radius:12px!important;background:linear-gradient(180deg,#0d1824,#0a131d)!important;box-shadow:0 14px 38px #0004!important;scrollbar-width:thin}
+.nav-group-label{align-self:stretch!important;padding:15px 10px 5px!important;color:#627c93!important;font-size:9px!important;font-weight:800!important;letter-spacing:1.35px!important}
+.nav a{display:flex!important;align-items:center!important;gap:11px!important;width:100%!important;min-height:38px!important;padding:8px 10px!important;border:1px solid transparent!important;border-radius:8px!important;color:#a9bbcc!important;font-size:12px!important;font-weight:600!important;letter-spacing:0!important;white-space:nowrap!important}
+.nav a:before{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:6px;background:#172a3b;color:#91c9f2;font-size:14px;line-height:1}
+.nav a[data-page-link="overview"]:before{content:"▦"}.nav a[data-page-link="pairing"]:before{content:"⌁"}.nav a[data-page-link="computer"]:before{content:"▣"}.nav a[data-page-link="transfer"]:before{content:"⇄"}.nav a[data-page-link="library"]:before{content:"▤"}.nav a[data-page-link="sync"]:before{content:"⟳"}.nav a[data-page-link="audio"]:before{content:"♫"}.nav a[data-page-link="video"]:before{content:"▷"}.nav a[data-page-link="notes"]:before{content:"✎"}.nav a[data-page-link="security"]:before{content:"◇"}.nav a[data-page-link="setup"]:before{content:"⚙"}.nav a[data-page-link="help"]:before{content:"?"}
+.nav a:hover{background:#14283a!important;border-color:#254760!important;color:#e2f4ff!important;box-shadow:none!important}
+.nav a[aria-current="page"]{background:linear-gradient(90deg,#123a5b,#10283d)!important;border-color:#28628b!important;color:#a9e2ff!important;box-shadow:inset 2px 0 #36a9f2!important}
+.phonebridge-workspace>p:first-child{display:none!important}
+.workspace-backbar{display:none!important}
+.a11y-bar{display:none!important}
+.hero{padding:36px 0 24px!important;align-items:flex-start!important}
+.hero h1{font-size:clamp(30px,4vw,48px)!important;letter-spacing:-1.7px!important;font-weight:650!important}
+.hero p,.hero-note,.sub,.notice,.step{color:var(--td-muted)!important}
+.card{background:linear-gradient(145deg,#1a2937,#152230)!important;border:1px solid var(--td-line)!important;border-radius:11px!important;box-shadow:0 8px 22px #0002!important;padding:20px!important;animation:none!important}
+.card:hover{border-color:#35617e!important;box-shadow:0 10px 28px #0003!important}
+.card-head h2,.card h2{color:#e7f1fa!important;font-size:15px!important;font-weight:650!important;letter-spacing:-.2px!important}
+.sub{font-size:12px!important;line-height:1.6!important}
+.btn{min-height:38px!important;border-radius:8px!important;font-size:11px!important;letter-spacing:0!important;box-shadow:none!important}
+.primary{background:linear-gradient(135deg,#39a8ee,#1878c5)!important;color:#fff!important}
+.secondary{background:#1b3449!important;color:#cce9ff!important;border:1px solid #315571!important}
+.quiet{background:transparent!important;color:#8ccfff!important;border:1px solid #315571!important}
+.field,textarea{background:#0c1823!important;border:1px solid #2a4358!important;color:#e9f4fc!important;border-radius:8px!important}
+.field:focus,textarea:focus{border-color:#3199dc!important;box-shadow:0 0 0 3px #208bd326!important}
+.file{background:#102131!important;border-color:#294358!important}
+.file:hover{border-color:#3b83b5!important;box-shadow:none!important}
+.file-icon,.number{background:#173c58!important;border-color:#2b6389!important;color:#9cddff!important}
+.pair-code{background:#102a40!important;border-color:#347eaa!important;box-shadow:none!important}
+.pair-code strong{color:#b4e6ff!important;text-shadow:none!important;animation:none!important}
+.drop{background:#10283b!important;border-color:#34749b!important}
+.progress{background:#253e53!important}.progress>span{background:linear-gradient(90deg,#1684d1,#59c6f5)!important;box-shadow:none!important}
+.footer{border-top-color:#26394b!important;color:#7890a6!important}
+/* Overview: one TwinDesk-like content canvas; quick actions remain real PhoneBridge links. */
+body[data-page="overview"] #dynamicWorkspace{background:transparent!important;min-height:calc(100vh - 72px)!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-container{width:100%!important;max-width:1180px!important;margin:0 auto!important;padding:22px 0 36px!important;display:block!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-header{display:none!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-hero{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(180px,.8fr)!important;gap:18px!important;padding:20px 0 22px!important;border-bottom:1px solid var(--td-line)!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-title,body[data-page="overview"] #dynamicWorkspace .pbx-hero h1{font-size:34px!important;letter-spacing:-1.3px!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-visual{transform:scale(.78)!important;transform-origin:center!important;max-height:220px!important}
+body[data-page="overview"] #dynamicWorkspace .pbw-session-panel{margin:18px 0!important;padding:18px!important;border:1px solid var(--td-line)!important;border-radius:11px!important;background:#172636!important;box-shadow:none!important}
+body[data-page="overview"] #dynamicWorkspace .pbw-session-head h2{font-size:18px!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading{margin:24px 0 12px!important;padding:0!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading h2{font-size:17px!important;color:#e6f2fc!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading p{color:var(--td-muted)!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-count{display:none!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid{display:grid!important;position:static!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;max-height:none!important;overflow:visible!important;padding:0!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature{min-height:105px!important;padding:14px!important;border-radius:10px!important;background:#172737!important;border:1px solid #294156!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:8px!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature:hover{transform:translateY(-2px)!important;background:#1b3043!important;border-color:#3b83b5!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-top{display:flex!important;align-items:center!important;gap:8px!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-top i{font-size:16px!important;color:#8ed5ff!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature>span:nth-child(2) strong{font-size:12px!important;color:#e7f2fb!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature>span:nth-child(2) small{font-size:10px!important;color:#91a7ba!important;line-height:1.45!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-bottom{display:none!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-footer{margin-top:22px!important;border-top:1px solid var(--td-line)!important}
+/* Connection page is presented as a compact settings/connection screen, not a marketing landing page. */
+#pairScreen .pairing-transfer-scene{display:none!important}
+#pairScreen .pairing-cinematic{min-height:0!important;padding:22px!important;border:1px solid var(--td-line)!important;border-radius:12px!important;background:#142333!important;box-shadow:none!important}
+#pairScreen .pairing-heading{padding:0 0 18px!important;text-align:left!important}
+#pairScreen .pairing-heading h1{font-size:30px!important;letter-spacing:-1px!important}
+#pairScreen .pairing-heading p{max-width:650px!important;color:var(--td-muted)!important}
+#pairScreen .pairing-action-panel{border:1px solid #2b455c!important;border-radius:11px!important;background:#192b3b!important;box-shadow:none!important}
+#pairScreen .pairing-topline{margin-bottom:10px!important}
+#pairScreen .pairing-secure{color:#8ed7ff!important}
+@media(max-width:900px){
+ .shell{padding-left:246px!important;padding-right:18px!important}
+ .topbar{margin-left:-228px!important;margin-right:-18px!important;padding-right:18px!important}
+ .nav:not([hidden]){width:210px!important}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:700px){
+ .shell{padding:0 12px 88px!important}
+ .topbar{position:sticky!important;margin:0 -12px!important;padding:10px 12px!important;min-height:62px!important}
+ .brand{position:relative!important;left:auto!important;top:auto!important;width:auto!important;gap:8px!important}
+ .logo{width:36px!important;height:36px!important;font-size:15px!important}
+ .brand strong{font-size:14px!important}.brand small{font-size:8px!important}
+ .top-actions{gap:5px!important}.top-actions .role{display:none!important}.status{font-size:9px!important;padding:6px 9px!important}
+ .nav{display:none!important}
+ .mobile-tabbar:not([hidden]){position:fixed!important;z-index:60!important;left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;display:flex!important;justify-content:space-around!important;gap:3px!important;padding:7px 5px!important;border:1px solid #2b455b!important;border-radius:13px!important;background:#0b1724f5!important;backdrop-filter:blur(18px)!important;box-shadow:0 12px 35px #0008!important}
+ .mobile-tabbar a{display:flex!important;flex:1!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;min-height:46px!important;padding:4px!important;border-radius:8px!important;color:#9db2c6!important;font-size:17px!important}
+ .mobile-tabbar a small{font-size:9px!important;color:inherit!important}
+ .mobile-tabbar a[aria-current="page"]{background:#153550!important;color:#a9e1ff!important}
+ .hero{padding:24px 0 18px!important}.hero h1{font-size:32px!important;letter-spacing:-1.2px!important}
+ .card{padding:15px!important;margin-bottom:12px!important}
+ body[data-page="overview"] #dynamicWorkspace .pbx-container{padding:12px 0 20px!important}
+ body[data-page="overview"] #dynamicWorkspace .pbx-hero{grid-template-columns:1fr!important;padding:10px 0 14px!important}
+ body[data-page="overview"] #dynamicWorkspace .pbx-visual{display:none!important}
+ body[data-page="overview"] #dynamicWorkspace .pbw-session-panel{padding:13px!important}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature{min-height:95px!important;padding:11px!important}
+ #pairScreen .pairing-cinematic{padding:15px!important}
+ #pairScreen .pairing-heading h1{font-size:25px!important}
+}
+@media(prefers-reduced-motion:reduce){.nav a,.card,.btn,.file{transition:none!important;animation:none!important}}
