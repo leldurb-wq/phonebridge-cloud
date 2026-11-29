@@ -41,3 +41,26 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+      - name: Build Windows Agent ZIP
+        shell: pwsh
+        run: |
+          & .\\agent\\build-windows-package.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Join-Path $PWD 'public/downloads/PhoneBridge-Agent-Windows.zip'
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Windows Agent ZIP was not created.' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $names = @($archive.Entries | ForEach-Object { $_.FullName })
+            if ($names -notcontains 'Install-RemoteDesktop.ps1') { throw 'The Windows Agent ZIP does not contain Install-RemoteDesktop.ps1.' }
+            if ($names -notcontains 'remote-desktop-client.js') { throw 'The Windows Agent ZIP does not contain remote-desktop-client.js.' }
+          } finally {
+            $archive.Dispose()
+          }
+      - name: Upload Windows Agent ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneBridge-Agent-Windows
+          path: public/downloads/PhoneBridge-Agent-Windows.zip
+          if-no-files-found: error
+          retention-days: 14
