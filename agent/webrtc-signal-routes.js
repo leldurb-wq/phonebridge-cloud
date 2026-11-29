@@ -43,7 +43,7 @@ function installWebRtcSignalRoutes({app,crypto,supabaseAdmin,requireOwner,rateLi
   if(!s||s.userId!==user.id||stale(s))return res.status(404).json({ok:false,error:'Screen session expired.'});
   if(offer?.type!=='offer'||typeof offer.sdp!=='string'||offer.sdp.length>500000)return res.status(400).json({ok:false,error:'Invalid WebRTC offer.'});
   const width=Number(req.body?.width||1280),height=Number(req.body?.height||720);
-  if(![[1280,720],[960,540],[640,360]].some(([w,h])=>w===width&&h===height))return res.status(400).json({ok:false,error:'Unsupported screen quality.'});
+  if(![[1600,900],[1280,720],[960,540],[640,360]].some(([w,h])=>w===width&&h===height))return res.status(400).json({ok:false,error:'Unsupported screen quality.'});
   s.width=width;s.height=height;s.offer=offer;s.answer=null;s.claimedAt=0;s.updatedAt=Date.now();
   return res.json({ok:true});
  });
