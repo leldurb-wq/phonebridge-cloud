@@ -10,6 +10,7 @@ const { normalizeCredentials, readCredentials, writeCredentials, uuidPattern, to
 const { runReconnectLoop } = require('./reconnect-loop');
 const { createLocalPairingBridge } = require('./local-pairing-bridge');
 const { receiveTransfer } = require('./file-transfer');
+const { startRemoteDesktopClient } = require('./remote-desktop-client');
 // Screen capture and WebRTC are optional. Load them only when their features are used.
 
 const cloudUrl = process.env.PHONEBRIDGE_CLOUD_URL || '';
@@ -337,6 +338,8 @@ async function main() {
     onApproved:code=>redeemApprovedCode(code,activeCredentials)
   });
   if(!credentials)credentials=await waitForPairingCredentials();
+  const remoteDesktopClient=startRemoteDesktopClient({cloudUrl:parsedCloudUrl.origin,getCredentials:()=>activeCredentials,report:reportAgentEvent});
+  process.once('exit',()=>remoteDesktopClient.close());
   let screenUploadBusy=false,latestScreenFrame=null,screenRetryTimer=null;
   async function publishScreenFrame(frame){
     latestScreenFrame=frame;

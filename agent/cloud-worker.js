@@ -11,6 +11,7 @@ const { runReconnectLoop } = require('./reconnect-loop');
 const { createLocalPairingBridge } = require('./local-pairing-bridge');
 const { receiveTransfer } = require('./file-transfer');
 const { answerScreenOffer } = require('./webrtc-screen');
+const { startRemoteDesktopClient } = require('./remote-desktop-client');
 
 const cloudUrl = process.env.PHONEBRIDGE_CLOUD_URL || '';
 let parsedCloudUrl;
@@ -337,6 +338,8 @@ async function main() {
     onApproved:code=>redeemApprovedCode(code,activeCredentials)
   });
   if(!credentials)credentials=await waitForPairingCredentials();
+  const remoteDesktopClient=startRemoteDesktopClient({cloudUrl:parsedCloudUrl.origin,getCredentials:()=>activeCredentials,report:reportAgentEvent});
+  process.once('exit',()=>remoteDesktopClient.close());
   // WebRTC is the only active screen transport; no duplicate JPEG upload runs in the background.
   let activeRtcScreen=null,activeRtcSessionId=null,rtcPollBusy=false,rtcPollTimer=null;
   async function pollWebRtcScreen(){

@@ -12,10 +12,10 @@ FIRST START
 
 IMPORTANT: Always start the connector by double-clicking Start-PhoneBridge.cmd. Do not launch cloud-worker.js directly; the launcher prepares the FFmpeg and WebRTC module paths first.
 
-The connector uses localhost and outbound HTTPS. It does not require Tailscale, a public IP address, router port forwarding, or an inbound firewall port. The connector accepts local browser requests only from the official PhoneBridge website.
+The connector uses outbound HTTPS/WSS and a loopback-only remote desktop connection. It does not require Tailscale, a public IP address, router port forwarding, or an inbound firewall port. The connector accepts local browser requests only from the official PhoneBridge website.
 
 Files received from the phone are verified and saved under Documents\PhoneBridge\Incoming. Transfers use verified 8 MB chunks and support files up to 2 GB. A private diagnostic log is written to AppData\Local\PhoneBridge\Agent\connector.log. Remote mouse/keyboard input is not enabled.
 
-The connector also reports available Windows hardware details and supports remote brightness and mute controls where the computer hardware exposes those controls.
+The connector also reports available Windows hardware details and supports remote brightness and mute controls where the computer hardware exposes those controls. Remote desktop uses the PhoneBridge encrypted WebSocket tunnel and a VNC host bound to 127.0.0.1; never expose VNC port 5900 to the internet.
 
 Existing device credentials remain under AppData\Local\PhoneBridge\Agent.

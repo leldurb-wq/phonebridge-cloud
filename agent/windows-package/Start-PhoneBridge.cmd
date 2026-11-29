@@ -62,6 +62,18 @@ if not exist "%RUNTIME_DIR%\node_modules\@roamhq\wrtc\lib\index.js" (
   if not "%NODE_MAJOR%"=="20" if not "%NODE_MAJOR%"=="22" echo NOTE: This Node.js version is not in the verified WebRTC runtime set. Use Node.js 22 LTS for WebRTC.
 )
 
+rem Install the remote-desktop WebSocket client.
+if not exist "%RUNTIME_DIR%\node_modules\ws\index.js" (
+  if "%NODE_MAJOR%"=="20" (
+    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 ws@8.23.1 @roamhq/wrtc@0.10.0 --no-save --no-audit --no-fund
+  ) else if "%NODE_MAJOR%"=="22" (
+    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 ws@8.23.1 @roamhq/wrtc@0.10.0 --no-save --no-audit --no-fund
+  ) else (
+    call npm.cmd install --prefix "%RUNTIME_DIR%" ffmpeg-static@5.3.0 ws@8.23.1 --no-save --no-audit --no-fund
+  )
+  if errorlevel 1 echo WARNING: Remote desktop tunnel runtime could not be installed. Pairing and file transfer will still work.
+)
+
 if not exist "%RUNTIME_DIR%\audio\NAudio.dll" (
   echo Installing optional Windows system-audio support...
   powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install-AudioRuntime.ps1" -RuntimeDir "%RUNTIME_DIR%"
