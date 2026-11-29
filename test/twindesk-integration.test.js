@@ -30,14 +30,21 @@ test('Windows bootstrap downloads the official TwinDesk release and verifies its
   assert.match(script, /7073f3fe6062c4ce0f5fd24db75b5af4d76086d60ad548db74bbc19b61b3228b/i);
   assert.match(script, /Get-FileHash/);
   assert.match(script, /Start-Process/);
+  assert.match(script, /Read-Host/);
+  assert.match(script, /New-ScheduledTaskAction/);
+  assert.match(script, /New-ScheduledTaskTrigger -AtLogOn/);
+  assert.match(script, /Register-ScheduledTask/);
+  assert.match(script, /\^\(y\|yes\)\$/);
 });
 
-test('TwinDesk web onboarding explains local pairing and safe remote access', () => {
+test('TwinDesk web onboarding uses TwinDesk pairing and does not require a VPN', () => {
   const page = read('public/twindesk.html');
   assert.match(page, /http:\/\/twindesk\.local/);
   assert.match(page, /Enable TwinDesk Web/);
-  assert.match(page, /Tailscale/);
-  assert.match(page, /Do not open TwinDesk ports on your router/);
+  assert.match(page, /TwinDesk's own pairing code and QR code/);
+  assert.match(page, /same Wi-Fi/);
+  assert.doesNotMatch(page, /100\.86\.156\.60|same Tailscale network/);
+  assert.match(page, /Do not expose TwinDesk ports to the public internet/);
 });
 
 test('TwinDesk third-party attribution and GPL license are retained', () => {
@@ -53,11 +60,12 @@ test('public homepage is TwinDesk-first and offers direct setup plus optional cl
   assert.doesNotMatch(landing, /PhoneBridge/);
 });
 
-test('TwinDesk setup offers both local discovery and the verified Tailscale endpoint', () => {
+test('TwinDesk setup offers the native local Safari pairing destination only', () => {
   const page = read('public/twindesk.html');
   assert.match(page, /http:\/\/twindesk\.local/);
-  assert.match(page, /http:\/\/100\.86\.156\.60/);
-  assert.match(page, /same Tailscale network/);
+  assert.match(page, /Pair in Safari/);
+  assert.match(page, /Enter the code shown on the computer/i);
+  assert.doesNotMatch(page, /100\.86\.156\.60|same Tailscale network/);
 });
 
 test('complete Windows launcher archive contains the command, verified installer and instructions', () => {
