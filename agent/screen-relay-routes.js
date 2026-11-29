@@ -5,7 +5,7 @@ function installScreenRelayRoutes({app,crypto,supabaseAdmin,requireOwner,rateLim
   global.__pbScreenFrames=frames;
   const tickets=new Map();
   const authCache=new Map();
-  app.post('/api/agent/screen/frame',rateLimit(1200,60000),rateLimit(900,60000,agentRateScope),async(req,res)=>{
+  app.post('/api/agent/screen/frame',rateLimit(1800,60000),rateLimit(1200,60000,agentRateScope),async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     const deviceId=typeof req.body?.deviceId==='string'?req.body.deviceId:'';
     const token=/^Bearer ([A-Za-z0-9_-]{40,50})$/.exec(req.get('authorization')||'')?.[1]||'';
@@ -32,7 +32,7 @@ function installScreenRelayRoutes({app,crypto,supabaseAdmin,requireOwner,rateLim
       const candidates=ids.map(id=>({deviceId:id,frame:frames.get(id)})).filter(item=>item.frame&&Date.now()-item.frame.at<5000).sort((a,b)=>b.frame.at-a.frame.at); if(!candidates.length)return res.status(409).json({ok:false,error:'No live frames from the paired ThinkPad. Start the PhoneBridge Windows connector in your signed-in desktop session.'}); const ticket=crypto.randomBytes(32).toString('base64url');tickets.set(ticket,{userId:user.id,deviceId:candidates[0].deviceId,expiresAt:Date.now()+120000});return res.json({ok:true,ticket});
     }catch(_){return res.status(503).json({ok:false,error:'Could not open the private screen session.'});}
   });
-  app.get('/api/screen/frame',rateLimit(900,60000),(req,res)=>{
+  app.get('/api/screen/frame',rateLimit(1200,60000),(req,res)=>{
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, private');
     const ticket=typeof req.query.ticket==='string'?req.query.ticket:'';const grant=tickets.get(ticket);
     if(!grant||grant.expiresAt<Date.now()){tickets.delete(ticket);return res.status(401).json({ok:false,error:'The private screen ticket expired. Reconnect to continue.'});}
@@ -48,7 +48,7 @@ function installScreenRelayRoutes({app,crypto,supabaseAdmin,requireOwner,rateLim
     if(!grant||grant.expiresAt<Date.now()){tickets.delete(ticket);return res.status(401).end();}
     res.status(200);res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, private');res.setHeader('Content-Type','multipart/x-mixed-replace; boundary=phonebridgeframe');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();
     let last=0;const send=()=>{if(res.destroyed||res.writableLength>524288)return;const f=frames.get(grant.deviceId);if(!f||Date.now()-f.at>5000)return;if(f.at===last)return;last=f.at;res.write('--phonebridgeframe\r\nContent-Type: image/jpeg\r\nContent-Length: '+f.frame.length+'\r\n\r\n');res.write(f.frame);res.write('\r\n');};
-    send();const timer=setInterval(send,100);res.on('close',()=>clearInterval(timer));
+    send();const timer=setInterval(send,50);res.on('close',()=>clearInterval(timer));
   });
 }
 
