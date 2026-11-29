@@ -19,5 +19,12 @@ test('PhoneBridge embeds the licensed noVNC client and opens owner-scoped remote
  assert.match(client,/\/api\/remote-desktop\/tickets/);
  assert.match(client,/viewOnly = false/);
  assert.match(client,/scaleViewport = true/);
+ const workspace=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
+ assert.match(workspace,/frame\?\.querySelector\('img,video,canvas'\)/);
+ assert.match(workspace,/media\.videoWidth\|\|media\.naturalWidth\|\|media\.width/);
+ assert.match(workspace,/window\.rotateScreen=function/);
+ assert.doesNotMatch(client,/window\.rotateScreen\s*=/);
  assert.match(client,/credentialsrequired/);
+ assert.match(workspace,/frame\.querySelector\('canvas'\)/);
+ assert.match(workspace,/canvas\.toBlob/);
 });

@@ -10,7 +10,6 @@ style.textContent = '#screenFrame{position:relative;overflow:hidden}#screenFrame
 document.head.appendChild(style);
 let rfb = null;
 let activeDeviceId = '';
-let rotation = 0;
 
 function say(message) {
   if (status) status.textContent = message;
@@ -200,13 +199,6 @@ window.remoteInput = async payload => {
   }
 };
 
-window.rotateScreen = () => {
-  rotation = (rotation + 90) % 360;
-  const canvas = frame?.querySelector('canvas');
-  if (canvas) { canvas.style.transformOrigin = 'center center'; canvas.style.transform = 'rotate(' + rotation + 'deg)'; }
-  const rotateButton = byId('screenRotate');
-  if (rotateButton) rotateButton.textContent = rotation ? 'Rotate ' + rotation + '°' : 'Rotate screen';
-};
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && rfb) rfb.blur();
