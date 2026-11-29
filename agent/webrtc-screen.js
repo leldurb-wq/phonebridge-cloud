@@ -4,10 +4,10 @@ const {RTCPeerConnection,RTCSessionDescription,MediaStream,nonstandard}=require(
 const {RTCVideoSource,RTCAudioSource}=nonstandard;
 const {startSystemAudioLoopback}=require('./audio-loopback');
 function waitIce(pc,timeout=12000){if(pc.iceGatheringState==='complete')return Promise.resolve();return new Promise(resolve=>{const timer=setTimeout(done,timeout);function done(){clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve()}function check(){if(pc.iceGatheringState==='complete')done()}pc.addEventListener('icegatheringstatechange',check)})}
-async function answerScreenOffer({offer,ffmpegPath,frameRate=20,width=1280,height=720,naudioDll=process.env.PHONEBRIDGE_NAUDIO_DLL,audioScriptPath=process.env.PHONEBRIDGE_AUDIO_LOOPBACK_SCRIPT,onError=()=>{}}){
+async function answerScreenOffer({offer,ffmpegPath,iceServers,frameRate=20,width=1280,height=720,naudioDll=process.env.PHONEBRIDGE_NAUDIO_DLL,audioScriptPath=process.env.PHONEBRIDGE_AUDIO_LOOPBACK_SCRIPT,onError=()=>{}}){
  if(!offer||offer.type!=='offer'||typeof offer.sdp!=='string')throw new Error('Invalid WebRTC screen offer.');
  const fps=Math.max(20,Math.min(30,Math.floor(Number(frameRate)||20)));
- const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]});
+ const pc=new RTCPeerConnection({iceServers:Array.isArray(iceServers)&&iceServers.length?iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]});
  const videoSource=new RTCVideoSource({isScreencast:true,needsDenoising:false});
  const videoTrack=videoSource.createTrack();
  const audioSource=new RTCAudioSource();
