@@ -38,7 +38,7 @@ function installRemoteDesktopRelay({ app, httpServer, crypto, supabaseAdmin, req
         const timer = setTimeout(() => {
           pendingPasswordRequests.delete(requestId);
           resolve(null);
-        }, 4000);
+        }, 12000);
         pendingPasswordRequests.set(requestId, value => {
           clearTimeout(timer);
           pendingPasswordRequests.delete(requestId);
