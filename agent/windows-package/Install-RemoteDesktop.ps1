@@ -25,7 +25,7 @@ if ((Test-Path -LiteralPath $existingServer -PathType Leaf) -and
     $passwordFileValid -and
     (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
   $existingListeners = @(Get-NetTCPConnection -State Listen -LocalPort 5900 -ErrorAction SilentlyContinue)
-  if ($existingListeners.Count -gt 0 -and @($existingListeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -eq 0) {
+  if (@($existingListeners | Where-Object { $_.LocalAddress -eq '127.0.0.1' }).Count -gt 0 -and @($existingListeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -eq 0) {
     Write-Output 'PhoneBridge remote desktop host is already ready.'
     exit 0
   }
@@ -104,7 +104,7 @@ try {
   Start-Service -Name 'uvnc_service'
   Start-Sleep -Seconds 2
   $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 5900 -ErrorAction SilentlyContinue)
-  if (-not $listeners -or @($listeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -gt 0) {
+  if (@($listeners | Where-Object { $_.LocalAddress -eq '127.0.0.1' }).Count -eq 0 -or @($listeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -gt 0) {
     Stop-Service -Name 'uvnc_service' -Force -ErrorAction SilentlyContinue
     throw 'Security check failed: UltraVNC is not listening exclusively on loopback. The service was stopped.'
   }
