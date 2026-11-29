@@ -19,7 +19,6 @@ const { createClient } = require('@supabase/supabase-js');
 const { generatePairingCode, hashEnrollmentCode, hashLegacyPairingCode } = require('./agent/pairing-code');
 const { isDeviceOnline } = require('./agent/device-status');
 const { getClientAddress } = require('./agent/client-address');
-const { installScreenRelayRoutes } = require('./agent/screen-relay-routes');
 const { installWebRtcSignalRoutes } = require('./agent/webrtc-signal-routes');
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -1048,7 +1047,6 @@ async function recordAgentHeartbeat(req,res) {
     return res.status(503).json({ok:false,error:'Could not update computer status.'});
   }
 }
-installScreenRelayRoutes({app,crypto,supabaseAdmin,requireOwner,rateLimit,agentRateScope,getAccessibleDeviceIds});
 installWebRtcSignalRoutes({app,crypto,supabaseAdmin,requireOwner,rateLimit,getAccessibleDeviceIds});
 app.post('/api/agent/heartbeat', rateLimit(300,60*1000), rateLimit(60,60*1000,agentRateScope), recordAgentHeartbeat);
 // Authenticated Windows-agent command relay. The RPC verifies the per-device token hash.
