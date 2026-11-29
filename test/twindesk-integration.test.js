@@ -6,15 +6,15 @@ const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 
-test('TwinDesk is the installed PWA identity and primary remote destination', () => {
+test('PhoneBridge remains the installed PWA identity and opens the unified application', () => {
   const html = read('public/index.html');
   const manifest = JSON.parse(read('public/manifest.webmanifest'));
-  assert.equal(manifest.name, 'TwinDesk');
-  assert.equal(manifest.short_name, 'TwinDesk');
-  assert.equal(manifest.start_url, '/twindesk.html');
-  assert.ok(html.includes('href="/twindesk.html" class="twindesk-nav-link"'));
-  assert.ok(html.includes("window.location.href='/twindesk.html'"));
-  assert.ok(html.includes('Continue to TwinDesk without a cloud account'));
+  assert.equal(manifest.name, 'PhoneBridge');
+  assert.equal(manifest.short_name, 'PhoneBridge');
+  assert.equal(manifest.start_url, '/app');
+  assert.ok(html.includes('data-page-link="pairing">Connection</a>'));
+  assert.ok(!html.includes("window.location.href='/twindesk.html'"));
+  assert.ok(html.includes('Continue to PhoneBridge workspace'));
 });
 
 test('legacy PhoneBridge screen transport no longer auto-starts from page navigation', () => {
@@ -77,12 +77,12 @@ test('TwinDesk third-party attribution and GPL license are retained', () => {
   assert.ok(read('public/LICENSE-TWINDESK.txt').includes('GNU GENERAL PUBLIC LICENSE'));
 });
 
-test('public homepage is TwinDesk-first and offers direct setup plus optional cloud account', () => {
+test('public homepage keeps PhoneBridge branding and leads into its unified application', () => {
   const landing = read('public/landing.html');
-  assert.ok(landing.includes('<title>TwinDesk'));
-  assert.ok(landing.includes('href="/twindesk.html"'));
+  assert.ok(landing.includes('<title>PhoneBridge'));
+  assert.ok(landing.includes('href="/app"'));
   assert.ok(landing.includes('OPTIONAL CLOUD ACCOUNT'));
-  assert.ok(!landing.includes('PhoneBridge'));
+  assert.ok(landing.includes('PhoneBridge'));
 });
 
 test('TwinDesk setup offers the native local Safari pairing destination only', () => {

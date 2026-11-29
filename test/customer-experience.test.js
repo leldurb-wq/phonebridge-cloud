@@ -8,27 +8,27 @@ const zlib=require('node:zlib');
 const root=path.join(__dirname,'..');
 const html=()=>fs.readFileSync(path.join(root,'public/index.html'),'utf8');
 
-test('cloud entrypoint presents the TwinDesk-first customer navigation and cloud companion',()=>{
+test('cloud entrypoint presents the PhoneBridge TwinDesk-style navigation and cloud workspace',()=>{
  const page=html();
- assert.ok(page.includes('<title>TwinDesk'));
- assert.ok(page.includes('href="/twindesk.html" class="twindesk-nav-link"'));
- assert.ok(page.includes('href="/twindesk.html"'));
+ assert.ok(page.includes('<title>PhoneBridge'));
+ assert.ok(page.includes('data-page-link="pairing">Connection</a>'));
+ assert.ok(!page.includes('href="/twindesk.html"'));
  assert.ok(page.includes('id="mainContent"'));assert.ok(page.includes('id="accountGate"'));assert.ok(page.includes('id="cloudStageNotice"'));
- assert.ok(page.includes('Continue to TwinDesk without a cloud account'));
+ assert.ok(page.includes('Continue to PhoneBridge workspace'));
  assert.ok(page.includes('File transfer'));assert.ok(page.includes('Drive'));
  assert.ok(!page.includes('Agent Console')&&!page.includes('openAgentConsole'));
 });
-test('pairing and computer routes hand remote desktop to TwinDesk Web',()=>{
+test('pairing and computer routes stay inside the PhoneBridge application',()=>{
  const page=html();
- assert.ok(page.includes("if(name==='computer'||name==='about-device'||name==='pairing'){window.location.href='/twindesk.html';return}"));
+ assert.ok(!page.includes("window.location.href='/twindesk.html'")); assert.ok(page.includes("showPage(a.dataset.pageLink)"));
  assert.ok(page.includes('id="pbx-feature-grid"')||page.includes('class="pbx-feature-grid"'));
- assert.ok(page.includes('href="/twindesk.html"'));
+ assert.ok(!page.includes('href="/twindesk.html"'));
  assert.ok(page.includes('Legacy PhoneBridge screen transport is retired from the primary UI'));
 });
 test('workspace feature pages retain a back-to-workspace control',()=>{
  const page=html();
  assert.ok(page.includes('<div class="workspace-backbar" aria-label="Workspace navigation">'));
- assert.ok(page.includes('aria-label="Back to TwinDesk workspace"'));
+ assert.ok(page.includes('aria-label="Back to PhoneBridge workspace"'));
  assert.ok(page.includes('BACK TO WORKSPACE'));
  const backStyle=page.slice(page.indexOf('id="pbx-workspace-back-navigation"'),page.indexOf('</style>',page.indexOf('id="pbx-workspace-back-navigation"')));
  for(const route of ['transfer','library','computer','about-device','help','pairing','session','audio','video','sync','notes','security','setup'])assert.ok(backStyle.includes('body[data-page="'+route+'"] .workspace-backbar'),route+' page displays the back control');
@@ -170,19 +170,19 @@ test('the retained customer routing helper still distinguishes anonymous, signed
  assert.equal(resolveCustomerView({user:{id:'account-a'}},true),'recovery');
 });
 
-test('main PhoneBridge pages keep cloud storage separate and route remote desktop to TwinDesk',()=>{
+test('main PhoneBridge pages keep cloud storage and remote features inside one workspace',()=>{
  const page=html();
  assert.ok(page.includes('File transfer and private cloud Drive are available'));
- assert.ok(page.includes('TwinDesk Web is the remote workspace for live screen'));
- assert.ok(page.includes("window.location.href='/twindesk.html'"));
+ assert.ok(page.includes('PhoneBridge Web is the remote workspace for live screen'));
+ assert.ok(!page.includes("window.location.href='/twindesk.html'"));
  assert.ok(page.includes('id="accountSettingsPanel"'));
  assert.ok(page.includes('id="audioPlayerPage"'));
  assert.ok(page.includes('id="videoPlayerPage"'));
 });
 
-test('legacy PhoneBridge remote controls are not the primary remote route',()=>{
+test('legacy PhoneBridge routes do not redirect users into a separate app',()=>{
  const page=html();
- assert.ok(page.includes("if(name==='computer'||name==='about-device'||name==='pairing'){window.location.href='/twindesk.html';return}"));
+ assert.ok(!page.includes("window.location.href='/twindesk.html'")); assert.ok(page.includes("showPage(a.dataset.pageLink)"));
  assert.ok(page.includes('Legacy PhoneBridge screen transport is retired from the primary UI'));
  assert.ok(!page.includes("localStorage.getItem('phonebridge.liveScreen')==='1'){screenRunning=true"));
 });
@@ -216,13 +216,13 @@ test('computer-initiated pairing requires approval from the signed-in phone befo
  assert.match(worker,/createLocalPairingBridge/);assert.match(worker,/enrollment-status/);assert.match(worker,/postJson\('\/api\/agent\/enroll'/);const local=fs.readFileSync(path.join(root,'agent/local-pairing-bridge.js'),'utf8');assert.match(local,/pairing\/start/);assert.match(local,/127\.0\.0\.1/);
  assert.doesNotMatch(worker,/readline|process\.argv\.includes|Enter the six-digit code shown in PhoneBridge on your phone/);
 });
-test('TwinDesk owns primary Safari pairing while cloud enrollment stays an optional separate service',()=>{
+test('PhoneBridge keeps its internal navigation while preserving local TwinDesk pairing guidance',()=>{
  const page=html(),setup=fs.readFileSync(path.join(root,'public/twindesk.html'),'utf8');
- assert.match(page,/href="\/twindesk\.html"/);
+ assert.doesNotMatch(page,/href="\/twindesk\.html"/);
  assert.match(setup,/TwinDesk's own pairing code and QR code/);
  assert.match(setup,/Pair once in Safari/);
  assert.match(setup,/http:\/\/twindesk\.local/);
- assert.match(page,/Continue to TwinDesk without a cloud account/);
+ assert.match(page,/Continue to PhoneBridge workspace/);
  assert.match(page,/id="accountGate"/);
 });
 
@@ -304,7 +304,7 @@ test('pairing and command relay use reviewed migrations in order and service-rol
 test('paired computer profiles remain available while remote controls belong to TwinDesk',()=>{
  const worker=fs.readFileSync(path.join(root,'agent/cloud-worker.js'),'utf8');const server=fs.readFileSync(path.join(root,'server.js'),'utf8');const page=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
  assert.ok(worker.includes('function getComputerInfo()'));assert.ok(worker.includes('deviceInfo:getComputerInfo()'));assert.ok(worker.includes('batteryPercent'));assert.ok(worker.includes('WmiMonitorBrightness'));assert.ok(server.includes('device_info:clean'));assert.ok(server.includes('deviceInfo:d.device_info||{}'));
- assert.ok(page.includes('href="/twindesk.html"'));assert.ok(page.includes("window.location.href='/twindesk.html'"));
+ assert.ok(!page.includes('href="/twindesk.html"'));assert.ok(!page.includes("window.location.href='/twindesk.html'"));
 });
 test('pairing codes are created only for the bearer account, expire in five minutes and are stored as HMACs',()=>{
  const server=fs.readFileSync(path.join(root,'server.js'),'utf8');const begin=server.indexOf("app.post('/api/enrollments'");const end=server.indexOf('// Owner-authenticated command queue',begin);const route=server.slice(begin,end);

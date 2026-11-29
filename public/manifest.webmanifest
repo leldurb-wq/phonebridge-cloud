@@ -1,24 +1,24 @@
 {
-    "name":  "TwinDesk",
-    "short_name":  "TwinDesk",
-    "description":  "TwinDesk connects your computers, phones and tablets as one desk. Screen sharing, remote input, files, clipboard and device tools.",
-    "start_url":  "/twindesk.html",
+    "name":  "PhoneBridge",
+    "short_name":  "PhoneBridge",
+    "description":  "PhoneBridge connects your phone and computer with remote desktop, device controls, secure file transfer and private cloud storage.",
+    "start_url":  "/app",
     "scope":  "/",
     "display":  "standalone",
-    "background_color":  "#050914",
-    "theme_color":  "#050914",
+    "background_color":  "#111820",
+    "theme_color":  "#111820",
     "icons":  [
                   {
+                      "sizes":  "192x192",
                       "purpose":  "any",
                       "type":  "image/png",
-                      "sizes":  "192x192",
-                      "src":  "/icons/twindesk-icon.png"
+                      "src":  "/icons/phonebridge-192.png"
                   },
                   {
+                      "sizes":  "512x512",
                       "purpose":  "any",
                       "type":  "image/png",
-                      "sizes":  "512x512",
-                      "src":  "/icons/twindesk-icon.png"
+                      "src":  "/icons/phonebridge-512.png"
                   }
               ]
 }
