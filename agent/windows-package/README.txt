@@ -20,7 +20,7 @@ The connector also reports available Windows hardware details and supports remot
 
 REMOTE DESKTOP SETUP
 
-On first start, PhoneBridge downloads the official UltraVNC 1.8.3.2 x64 installer from the publisher's official mirror and verifies its published SHA-256 checksum before running it. Windows may ask you to approve an administrator permission prompt. The installer runs silently, configures a random VNC password protected with Windows DPAPI for your Windows account, disables the HTTP viewer and VNC file transfer, and configures the server to listen on localhost only.
+On first start, PhoneBridge downloads the official UltraVNC 1.8.3.2 x64 installer from the publisher's official mirror and verifies its published SHA-256 checksum before running it. Windows may ask you to approve an administrator permission prompt. The installer runs silently, configures a random VNC password protected with Windows DPAPI LocalMachine scope in a file whose Windows ACL is restricted to the original PhoneBridge agent user's SID, disables the HTTP viewer and VNC file transfer, and configures the server to listen on localhost only.
 
 The PhoneBridge cloud relay requests the VNC password from the authenticated Windows connector only when the paired account opens a remote desktop session. The password is sent to that account over HTTPS and is not stored in the cloud or connector logs. TCP 5900 must remain inaccessible from the LAN and internet; the setup checks that the server listener is loopback-only and stops the service if that check fails.
 
