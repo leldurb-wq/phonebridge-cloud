@@ -9,6 +9,17 @@ $ConfigDir = Join-Path $env:ProgramData 'UltraVNC'
 $ConfigPath = Join-Path $ConfigDir 'ultravnc.ini'
 $AgentDir = Join-Path $env:LOCALAPPDATA 'PhoneBridge\Agent'
 $PasswordPath = Join-Path $AgentDir 'remote-desktop-password.dpapi'
+
+$existingServer = Join-Path $InstallDir 'winvnc.exe'
+if ((Test-Path -LiteralPath $existingServer -PathType Leaf) -and
+    (Test-Path -LiteralPath $PasswordPath -PathType Leaf) -and
+    (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
+  $existingListeners = @(Get-NetTCPConnection -State Listen -LocalPort 5900 -ErrorAction SilentlyContinue)
+  if ($existingListeners.Count -gt 0 -and @($existingListeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -eq 0) {
+    Write-Output 'PhoneBridge remote desktop host is already ready.'
+    exit 0
+  }
+}
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
