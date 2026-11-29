@@ -1,6 +1,8 @@
 name: Remote Desktop V2 validation
 
 on:
+  push:
+    branches: [feat/remote-desktop-one-click-setup]
   pull_request:
     branches: [feat/remote-desktop-vnc-relay]
   workflow_dispatch:
