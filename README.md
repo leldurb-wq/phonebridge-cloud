@@ -54,11 +54,11 @@ Keep `SUPABASE_SERVICE_ROLE_KEY` only in Render's environment settings.
 
 The background connector makes outbound HTTPS requests to the cloud and exposes a small pairing bridge only on 127.0.0.1. It does not open a network-facing port and requires no Tailscale, public IP, or router forwarding.
 
-For normal users, download `https://phonebridge-cloud.onrender.com/downloads/PhoneBridge-Agent-Windows.zip`, extract it, install Node.js 20+, and double-click `Start-PhoneBridge.cmd`. The connector runs silently in the background. In the computer browser, sign in to PhoneBridge and tap Pair this computer. The computer displays a six-digit code that expires after five minutes. On each phone, sign in to that person's own PhoneBridge account, enter the fresh code, and tap Connect. The approval assigns the code to the approving account, so the computer browser can stay signed in to its original account. Repeat with a new code for each person; the ThinkPad supports up to ten authorized accounts. The computer connects automatically after approval.
+For normal users, download `https://phonebridge.msbundle.store/downloads/PhoneBridge-Agent-Windows.zip`, extract it, install Node.js 20+, and double-click `Start-PhoneBridge.cmd`. The connector runs silently in the background. In the computer browser, sign in to PhoneBridge and tap Pair this computer. The computer displays a six-digit code that expires after five minutes. On each phone, sign in to that person's own PhoneBridge account, enter the fresh code, and tap Connect. The approval assigns the code to the approving account, so the computer browser can stay signed in to its original account. Repeat with a new code for each person; the ThinkPad supports up to ten authorized accounts. The computer connects automatically after approval.
 
 For developers running from this repository, use a trusted Windows Node.js 20+ environment:
 ```powershell
-$env:PHONEBRIDGE_CLOUD_URL="https://phonebridge-cloud.onrender.com"
+$env:PHONEBRIDGE_CLOUD_URL="https://phonebridge.msbundle.store"
 npm run agent
 ```
 
