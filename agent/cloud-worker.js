@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -10,7 +10,6 @@ const { normalizeCredentials, readCredentials, writeCredentials, uuidPattern, to
 const { runReconnectLoop } = require('./reconnect-loop');
 const { createLocalPairingBridge } = require('./local-pairing-bridge');
 const { receiveTransfer } = require('./file-transfer');
-const { startScreenCaptureStream } = require('./screen-capture');
 const { answerScreenOffer } = require('./webrtc-screen');
 
 const cloudUrl = process.env.PHONEBRIDGE_CLOUD_URL || '';
@@ -338,35 +337,7 @@ async function main() {
     onApproved:code=>redeemApprovedCode(code,activeCredentials)
   });
   if(!credentials)credentials=await waitForPairingCredentials();
-  let screenUploadBusy=false,latestScreenFrame=null,screenRetryTimer=null;
-  async function publishScreenFrame(frame){
-    latestScreenFrame=frame;
-    if(screenUploadBusy||screenRetryTimer)return;
-    screenUploadBusy=true;
-    let inFlightFrame=null;
-    try{
-      while(latestScreenFrame){
-        const nextFrame=latestScreenFrame;latestScreenFrame=null;inFlightFrame=nextFrame;
-        const current=activeCredentials;
-        if(current?.deviceId&&current?.agentToken){
-          await postJson('/api/agent/screen/frame',{deviceId:current.deviceId,imageBase64:nextFrame.toString('base64')},current.agentToken);
-        }
-        inFlightFrame=null;
-      }
-    }catch(error){
-      if(!latestScreenFrame)latestScreenFrame=inFlightFrame;
-      reportAgentEvent('screen-relay',error);
-      if(!screenRetryTimer)screenRetryTimer=setTimeout(()=>{screenRetryTimer=null;if(latestScreenFrame)void publishScreenFrame(latestScreenFrame)},1200);
-    }finally{
-      screenUploadBusy=false;
-      if(latestScreenFrame&&!screenRetryTimer)void publishScreenFrame(latestScreenFrame);
-    }
-  }  const screenCapturePublisher=startScreenCaptureStream({
-    frameRate:10,
-    onFrame:frame=>{void publishScreenFrame(frame)},
-    onError:error=>reportAgentEvent('screen-capture',error)
-  });
-  process.once('exit',()=>screenCapturePublisher.stop());
+  // WebRTC is the only active screen transport; no duplicate JPEG upload runs in the background.
   let activeRtcScreen=null,activeRtcSessionId=null,rtcPollBusy=false,rtcPollTimer=null;
   async function pollWebRtcScreen(){
     if(rtcPollBusy)return;
@@ -385,7 +356,7 @@ async function main() {
           activeRtcScreen.close();activeRtcScreen=null;activeRtcSessionId=null;
         }
         if(activeRtcScreen){activeRtcScreen.close();activeRtcScreen=null;activeRtcSessionId=null;}
-        const rtc=await answerScreenOffer({offer:pending.offer,ffmpegPath:require('ffmpeg-static'),frameRate:Number(process.env.PHONEBRIDGE_SCREEN_FPS)||20,width:pending.width||1280,height:pending.height||720,onError:error=>reportAgentEvent('webrtc-screen',error)});
+        const rtc=await answerScreenOffer({offer:pending.offer,ffmpegPath:require('ffmpeg-static'),iceServers:pending.iceServers,frameRate:Number(process.env.PHONEBRIDGE_SCREEN_FPS)||20,width:pending.width||1280,height:pending.height||720,onError:error=>reportAgentEvent('webrtc-screen',error)});
         activeRtcScreen=rtc;activeRtcSessionId=pending.sessionId;
         await postJson('/api/agent/screen/webrtc/answer',{deviceId:current.deviceId,sessionId:pending.sessionId,answer:rtc.answer},current.agentToken);
       }

@@ -283,7 +283,7 @@ test('downloadable Windows Agent archive contains its launcher and every current
  const archive=readZipEntries(path.join(root,'public/downloads/PhoneBridge-Agent-Windows.zip'));
  for(const name of ['README.txt','Start-PhoneBridge.cmd','Start-PhoneBridge-Background.vbs','cloud-worker.js','credential-store.js','enrollment.js','reconnect-loop.js','local-pairing-bridge.js','file-transfer.js','screen-capture.js','webrtc-screen.js','audio-loopback.js','audio-loopback.ps1','Install-AudioRuntime.ps1'])assert.ok(archive.has(name),'ZIP includes '+name);
  assert.equal(archive.has('workspace-tasks.js'),false,'ZIP does not include remote task support');
- for(const name of ['cloud-worker.js','credential-store.js','enrollment.js','reconnect-loop.js','local-pairing-bridge.js','file-transfer.js','screen-capture.js','webrtc-screen.js','audio-loopback.js'])assert.deepEqual(archive.get(name),fs.readFileSync(path.join(root,'agent',name)),name+' in the download matches the reviewed agent source');
+ for(const name of ['cloud-worker.js','credential-store.js','enrollment.js','reconnect-loop.js','local-pairing-bridge.js','file-transfer.js','screen-capture.js','webrtc-screen.js','audio-loopback.js'])assert.deepEqual(archive.get(name),fs.readFileSync(path.join(root,'agent/windows-package',name)),name+' in the download matches the reviewed Windows package source');
  assert.match(archive.get('Start-PhoneBridge.cmd').toString('utf8'),/Start-PhoneBridge-Background\.vbs/);
 });
 
@@ -379,14 +379,14 @@ test('phone browser delivery resumes verified OPFS chunks and avoids large in-me
 });
 
 
-test('live screen relay authenticates paired Windows frames and serves owner-scoped JPEG polling for all browsers',()=>{
+test('WebRTC is the only active desktop transport and the legacy JPEG relay is not uploaded continuously',()=>{
  const page=html();
  const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
  const routes=fs.readFileSync(path.join(root,'agent/screen-relay-routes.js'),'utf8');
  const worker=fs.readFileSync(path.join(root,'agent/cloud-worker.js'),'utf8');
  const capture=fs.readFileSync(path.join(root,'agent/screen-capture.js'),'utf8');
  assert.match(server,/installScreenRelayRoutes/);assert.match(routes,/device_agents[\s\S]*?token_hash[\s\S]*?enabled/);assert.match(routes,/requireOwner\(req,res\)/);assert.match(routes,/api\/screen\/frame/);assert.match(routes,/X-PB-Frame-At/);assert.match(routes,/Content-Type','image\/jpeg/);
-assert.match(worker,/startScreenCaptureStream/);assert.match(worker,/frameRate:10/);assert.match(worker,/api\/agent\/screen\/frame/);assert.match(capture,/gdigrab/);assert.match(capture,/image2pipe/);assert.match(capture,/Math.min\(10/);assert.match(capture,/spawn\(ffmpegPath/);assert.match(routes,/authCache/);assert.match(routes,/rateLimit\(900,60000/);assert.match(routes,/setInterval\(send,100\)/);assert.match(routes,/writableLength/);assert.match(routes,/tickets\.set\(ticket/);assert.match(page,/api\/screen\/stream\?ticket=/);assert.match(page,/receiveLiveScreenStream/);assert.match(page,/pathOnly===\x27\/api\/screen\/ticket\x27&&method===\x27POST\x27/);assert.match(page,/name===\x27computer\x27&&!screenRunning/);assert.match(page,/position:\x27fixed\x27/);
+assert.doesNotMatch(worker,/startScreenCaptureStream/);assert.doesNotMatch(worker,/api\/agent\/screen\/frame/);assert.match(worker,/answerScreenOffer/);assert.match(worker,/pending\.iceServers/);assert.match(capture,/gdigrab/);assert.match(capture,/image2pipe/);assert.match(capture,/Math.min\(10/);assert.match(capture,/spawn\(ffmpegPath/);assert.match(routes,/authCache/);assert.match(routes,/rateLimit\(900,60000/);assert.match(routes,/setInterval\(send,100\)/);assert.match(routes,/writableLength/);assert.match(routes,/tickets\.set\(ticket/);assert.match(page,/api\/screen\/stream\?ticket=/);assert.match(page,/receiveLiveScreenStream/);assert.match(page,/pathOnly===\x27\/api\/screen\/ticket\x27&&method===\x27POST\x27/);assert.match(page,/name===\x27computer\x27&&!screenRunning/);assert.match(page,/position:\x27fixed\x27/);
 });
 
 test('multi-account pairing grants up to ten accounts access to one verified ThinkPad identity',()=>{

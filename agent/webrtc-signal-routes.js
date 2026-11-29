@@ -1,4 +1,6 @@
 ﻿'use strict';
+const { getIceServers } = require('../lib/webrtc-ice');
+const { isDeviceOnline } = require('./device-status');
 function installWebRtcSignalRoutes({app,crypto,supabaseAdmin,requireOwner,rateLimit,getAccessibleDeviceIds}){
  const sessions=new Map();
  function stale(s){return Date.now()-(s.updatedAt||s.createdAt)>120000}
@@ -20,11 +22,19 @@ function installWebRtcSignalRoutes({app,crypto,supabaseAdmin,requireOwner,rateLi
   try{
    prune();
    const ids=await getAccessibleDeviceIds(user.id);
-   const active=ids.find(id=>global.__pbScreenFrames?.get?.(id)&&Date.now()-global.__pbScreenFrames.get(id).at<10000);
-   if(!active)return res.status(409).json({ok:false,error:'No live ThinkPad connector is online.'});
+   if(!ids.length)return res.status(409).json({ok:false,error:'No paired ThinkPad is available.'});
+   const {data:devices,error}=await supabaseAdmin.from('devices').select('id,device_agents(enabled,last_seen_at)').in('id',ids);
+   if(error)throw error;
+   const now=Date.now();
+   const active=(devices||[])
+     .map(device=>({device,agent:Array.isArray(device.device_agents)?device.device_agents[0]:device.device_agents}))
+     .filter(item=>item.agent&&isDeviceOnline(item.agent.enabled,item.agent.last_seen_at,now))
+     .sort((a,b)=>Date.parse(b.agent.last_seen_at)-Date.parse(a.agent.last_seen_at))[0]?.device.id;
+   if(!active)return res.status(409).json({ok:false,error:'The ThinkPad connector is offline. Reconnect it and try again.'});
+   const iceServers=await getIceServers(active,{crypto});
    const sessionId=crypto.randomBytes(24).toString('base64url');
-   sessions.set(sessionId,{userId:user.id,deviceId:active,offer:null,answer:null,createdAt:Date.now(),updatedAt:Date.now(),claimedAt:0});
-   return res.json({ok:true,sessionId});
+   sessions.set(sessionId,{userId:user.id,deviceId:active,offer:null,answer:null,iceServers,createdAt:now,updatedAt:now,claimedAt:0});
+   return res.json({ok:true,sessionId,iceServers});
   }catch(_){return res.status(503).json({ok:false,error:'Could not create the WebRTC screen session.'})}
  });
  app.post('/api/screen/webrtc/offer',rateLimit(60,60000),async(req,res)=>{
@@ -66,7 +76,7 @@ function installWebRtcSignalRoutes({app,crypto,supabaseAdmin,requireOwner,rateLi
    const s=[...sessions.values()].find(x=>x.deviceId===deviceId&&x.offer&&!x.answer&&(!x.claimedAt||Date.now()-x.claimedAt>30000));
    if(!s)return res.json({ok:true,offer:null,activeSessionIds});
    s.claimedAt=Date.now();s.updatedAt=Date.now();
-   return res.json({ok:true,sessionId:[...sessions.entries()].find(([,v])=>v===s)?.[0],offer:s.offer,width:s.width||1280,height:s.height||720,activeSessionIds});
+   return res.json({ok:true,sessionId:[...sessions.entries()].find(([,v])=>v===s)?.[0],offer:s.offer,width:s.width||1280,height:s.height||720,iceServers:s.iceServers||[],activeSessionIds});
   }catch(_){return res.status(503).json({ok:false,error:'Could not check for a WebRTC screen session.'})}
  });
  app.post('/api/agent/screen/webrtc/answer',rateLimit(60,60000),async(req,res)=>{

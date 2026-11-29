@@ -24,6 +24,9 @@ Required environment variables:
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only secret key. Never place it in browser code, `.env.example`, Git, or logs.
 - `APP_ORIGIN`: exact public Render URL, `https://phonebridge-cloud.onrender.com` for the existing production service.
 - `PORT`: supplied automatically by Render.
+- `PHONEBRIDGE_TURN_URLS`: optional comma-separated public TURN URLs (UDP/TCP/TLS) for WebRTC relay fallback.
+- `PHONEBRIDGE_TURN_SHARED_SECRET`: server-only coturn REST shared secret (at least 32 characters); the server issues short-lived per-device ICE credentials. Never expose this secret to browsers or commit a real value.
+- `PHONEBRIDGE_METERED_TURN_API_URL`: optional full Metered Open Relay credentials endpoint; keep its API key in this server-only URL. When set, PhoneBridge fetches relay credentials on the server and shares the same temporary ICE configuration with the phone and Windows agent.
 
 Keep `SUPABASE_SERVICE_ROLE_KEY` only in Render's environment settings.
 
