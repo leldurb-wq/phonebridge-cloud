@@ -178,9 +178,14 @@ test('the retained customer routing helper still distinguishes anonymous, signed
  assert.equal(resolveCustomerView({user:{id:'account-a'}},true),'recovery');
 });
 
-test('main PhoneBridge pages mark cloud file transfer and private Drive as available while retaining unsupported feature notices',()=>{
- const page=html();assert.match(page,/File transfer and private cloud Drive are available/);assert.match(page,/Live screen viewing is available when the Windows connector is running/);
- assert.match(page,/updateUser\(\{email\}\)/);assert.match(page,/updateUser\(\{password\}\)/);assert.match(page,/openPhoneVideo/);assert.match(page,/phoneVideoPicker/);assert.match(page,/data-page-link=\"video\"/);assert.doesNotMatch(page,/\.nav a\[data-page-link=\\\"video\\\"\].*display:none!important/);
+test('main PhoneBridge pages keep cloud storage separate and route remote desktop to TwinDesk',()=>{
+ const page=html();
+ assert.ok(page.includes('File transfer and private cloud Drive are available'));
+ assert.ok(page.includes('TwinDesk Web is the remote workspace for live screen'));
+ assert.ok(page.includes("window.location.href='/twindesk.html'"));
+ assert.ok(page.includes('id="accountSettingsPanel"'));
+ assert.ok(page.includes('id="audioPlayerPage"'));
+ assert.ok(page.includes('id="videoPlayerPage"'));
 });
 
 test('live screen controls are visible in the rendered computer page',()=>{
@@ -220,10 +225,17 @@ test('computer-initiated pairing requires approval from the signed-in phone befo
  assert.match(worker,/createLocalPairingBridge/);assert.match(worker,/enrollment-status/);assert.match(worker,/postJson\('\/api\/agent\/enroll'/);const local=fs.readFileSync(path.join(root,'agent/local-pairing-bridge.js'),'utf8');assert.match(local,/pairing\/start/);assert.match(local,/127\.0\.0\.1/);
  assert.doesNotMatch(worker,/readline|process\.argv\.includes|Enter the six-digit code shown in PhoneBridge on your phone/);
 });
-test('PhoneBridge pairing generates the code on the computer and asks the phone to approve it',()=>{
- const page=html();assert.match(page,/id="pairingCodeDisplay"/);assert.match(page,/Pair this computer/);assert.match(page,/http:\/\/127\.0\.0\.1:32145\/pairing\/start/);assert.match(page,/body\[data-page="pairing"\] #pairScreen:not\(\.hidden\)\{display:block!important[^}]*grid-template-columns:minmax\(0,1fr\)!important/);
- assert.match(page,/id="phonePairCode"/);assert.match(page,/id="approvePair"/);assert.ok(page.includes("/api/enrollments/approve"));
- assert.doesNotMatch(page,/HOW IT WORKS|Three steps\. One connection|Start on your computer|Approve on your phone|fresh secure check-in/);assert.doesNotMatch(page,/id="pairHelp"/);const pairing=page.slice(page.indexOf('id="phonePanel"'),page.indexOf('id="workspace"'));assert.doesNotMatch(pairing,/phone-generated code|Agent window/);
+test('TwinDesk owns primary Safari pairing while cloud enrollment stays an optional separate service',()=>{
+ const page=html(),setup=fs.readFileSync(path.join(root,'public/twindesk.html'),'utf8');
+ assert.match(page,/href="\/twindesk\.html"/);
+ assert.match(setup,/TwinDesk's own pairing code and QR code/);
+ assert.match(setup,/Pair once in Safari/);
+ assert.match(setup,/http:\/\/twindesk\.local/);
+ assert.match(page,/Continue to TwinDesk without a cloud account/);
+ assert.match(page,/id="accountGate"/);
+});
+
+
 });
 
 test('cloud CORS allows the Render app and the official PhoneBridge custom domain only',()=>{
