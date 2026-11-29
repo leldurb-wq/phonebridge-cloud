@@ -25,3 +25,4 @@ On first start, PhoneBridge downloads the official UltraVNC 1.8.3.2 x64 installe
 The PhoneBridge cloud relay requests the VNC password from the authenticated Windows connector only when the paired account opens a remote desktop session. The password is sent to that account over HTTPS and is not stored in the cloud or connector logs. TCP 5900 must remain inaccessible from the LAN and internet; the setup checks that the server listener is loopback-only and stops the service if that check fails.
 
 UltraVNC is a separate GPL-3.0 program, downloaded directly from its publisher rather than bundled in the PhoneBridge ZIP. Its source and license are available at https://github.com/ultravnc/UltraVNC.
+If the remote desktop host is unavailable, rerun Start-PhoneBridge.cmd and approve the administrator prompt. Check the connector log for the Windows agent startup status; never open TCP 5900 on the firewall or router.
