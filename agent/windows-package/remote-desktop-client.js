@@ -2,7 +2,7 @@
 
 const net = require('node:net');
 
-function startRemoteDesktopClient({ cloudUrl, getCredentials, report, port = 5900 }) {
+function startRemoteDesktopClient({ cloudUrl, getCredentials, getPassword, report, port = 5900 }) {
   let WebSocket;
   try { WebSocket = require('ws'); } catch (error) { report?.('remote-desktop-runtime-missing', error); return { close() {} }; }
   let stopped = false;
@@ -81,6 +81,12 @@ function startRemoteDesktopClient({ cloudUrl, getCredentials, report, port = 590
       if (!isBinary) {
         let control;
         try { control = JSON.parse(data.toString()); } catch (_) { return ws.close(1003, 'Invalid relay control message'); }
+        if (control.type === 'get-password' && /^[a-f0-9]{32}$/.test(control.requestId || '')) {
+          let password = '';
+          try { password = String(getPassword?.() || ''); } catch (error) { report?.('remote-desktop-password-read-failed', error); }
+          ws.send(JSON.stringify({ type: 'password-response', requestId: control.requestId, password }));
+          return;
+        }
         if (control.type === 'connect') return connectVnc(ws);
         if (control.type === 'disconnect') return disconnectVnc(ws);
         return ws.close(1003, 'Unknown relay control message');
