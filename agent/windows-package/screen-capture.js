@@ -27,7 +27,7 @@ function captureScreenJpeg() {
   const frame=execFileSync(ffmpegPath,[
     '-hide_banner','-loglevel','error','-f','gdigrab','-framerate','1','-i','desktop',
     '-frames:v','1','-vf','scale=1024:576:force_original_aspect_ratio=decrease:flags=fast_bilinear',
-    '-q:v','10','-f','image2pipe','-vcodec','mjpeg','pipe:1'
+    '-q:v','13','-f','image2pipe','-vcodec','mjpeg','pipe:1'
   ],{encoding:'buffer',windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:6000,maxBuffer:5*1024*1024});
   if(!frame||frame.length<100||frame.length>780000||frame[0]!==255||frame[1]!==216)
     throw new Error('FFmpeg did not return a valid desktop JPEG frame. Check that the Windows connector is running in the signed-in desktop session.');
@@ -38,10 +38,10 @@ function captureScreenJpeg() {
  * Keep one FFmpeg capture process alive instead of starting a new process for
  * every screenshot. This lowers startup latency and provides a steady MJPEG feed.
  */
-function startScreenCaptureStream({onFrame,onError,frameRate=8}={}) {
+function startScreenCaptureStream({onFrame,onError,frameRate=15}={}) {
   if(process.platform!=='win32')throw new Error('Live desktop capture currently requires the Windows connector.');
   let child=null,stopped=false,restartTimer=null,buffer=Buffer.alloc(0),stderr='';
-  const fps=Math.max(1,Math.min(10,Math.floor(Number(frameRate)||10)));
+  const fps=Math.max(1,Math.min(20,Math.floor(Number(frameRate)||15)));
   function report(error){try{onError?.(error)}catch{}}
   function start(){
     if(stopped)return;
