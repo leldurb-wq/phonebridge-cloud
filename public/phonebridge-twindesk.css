@@ -63,3 +63,4 @@ body[data-page="overview"] #dynamicWorkspace .session-continue-button{background
 .pbx-twindesk-entry .pbx-status{color:#a8f4ff!important}
 .pbx-primary[href="http://twindesk.local"]{box-shadow:0 10px 36px #2acaff45}
 @media(max-width:720px){.twindesk-mobile-link{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px}}
+.twindesk-no-account{display:block;margin-top:16px;padding:12px;border:1px solid #4aa6d455;border-radius:10px;text-align:center;color:#a8eaff!important;background:#102b43}
