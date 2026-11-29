@@ -36,22 +36,27 @@ try {
   if (-not (Test-Path -LiteralPath $server -PathType Leaf) -or -not (Test-Path -LiteralPath $setpasswd -PathType Leaf)) {
     throw "UltraVNC server tools were not found in $InstallDir."
   }
-  $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-  $random = [Security.Cryptography.RandomNumberGenerator]::Create()
-  $bytes = New-Object byte[] 8
-  try { $random.GetBytes($bytes) } finally { $random.Dispose() }
-  $passwordChars = foreach ($b in $bytes) { $alphabet[[int]($b % $alphabet.Length)] }
-  $password = -join $passwordChars
-  $secure = ConvertTo-SecureString -String $password -AsPlainText -Force
-  $secure | ConvertFrom-SecureString | Set-Content -LiteralPath $PasswordPath -Encoding ASCII
-  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-  & icacls.exe $PasswordPath '/inheritance:r' '/grant:r' ('*' + $sid + ':F') | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw 'Could not restrict access to the local remote-desktop credential.' }
-  $set = Start-Process -FilePath $setpasswd -ArgumentList @($password) -Wait -PassThru -WindowStyle Hidden
-  if ($set.ExitCode -ne 0) { throw 'UltraVNC could not configure the generated remote-desktop password.' }
-  $password = $null
-  $passwordChars = $null
-  $secure = $null
+  if (-not (Test-Path -LiteralPath $PasswordPath -PathType Leaf)) {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $bytes = New-Object byte[] 8
+    try { $random.GetBytes($bytes) } finally { $random.Dispose() }
+    $passwordChars = foreach ($b in $bytes) { $alphabet[[int]($b % $alphabet.Length)] }
+    $password = -join $passwordChars
+    $secure = ConvertTo-SecureString -String $password -AsPlainText -Force
+    $secure | ConvertFrom-SecureString | Set-Content -LiteralPath $PasswordPath -Encoding ASCII
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    & icacls.exe $PasswordPath '/inheritance:r' '/grant:r' ('*' + $sid + ':F') | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not restrict access to the local remote-desktop credential.' }
+    $set = Start-Process -FilePath $setpasswd -ArgumentList @($password) -Wait -PassThru -WindowStyle Hidden
+    if ($set.ExitCode -ne 0) {
+      Remove-Item -LiteralPath $PasswordPath -Force -ErrorAction SilentlyContinue
+      throw 'UltraVNC could not configure the generated remote-desktop password.'
+    }
+    $password = $null
+    $passwordChars = $null
+    $secure = $null
+  }
   if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw "UltraVNC configuration was not created at $ConfigPath." }
   $ini = Get-Content -LiteralPath $ConfigPath -Raw
   function Set-IniAdminValue([string]$Text,[string]$Key,[string]$Value) {
