@@ -9,10 +9,20 @@ $ConfigDir = Join-Path $env:ProgramData 'UltraVNC'
 $ConfigPath = Join-Path $ConfigDir 'ultravnc.ini'
 $AgentDir = Join-Path $env:LOCALAPPDATA 'PhoneBridge\Agent'
 $PasswordPath = Join-Path $AgentDir 'remote-desktop-password.dpapi'
+$passwordFileValid = $false
+if (Test-Path -LiteralPath $PasswordPath -PathType Leaf) {
+  try {
+    $protected = (Get-Content -Raw -LiteralPath $PasswordPath).Trim()
+    $null = ConvertTo-SecureString -String $protected
+    $passwordFileValid = $true
+  } catch {
+    Remove-Item -LiteralPath $PasswordPath -Force -ErrorAction SilentlyContinue
+  }
+}
 
 $existingServer = Join-Path $InstallDir 'winvnc.exe'
 if ((Test-Path -LiteralPath $existingServer -PathType Leaf) -and
-    (Test-Path -LiteralPath $PasswordPath -PathType Leaf) -and
+    $passwordFileValid -and
     (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
   $existingListeners = @(Get-NetTCPConnection -State Listen -LocalPort 5900 -ErrorAction SilentlyContinue)
   if ($existingListeners.Count -gt 0 -and @($existingListeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -eq 0) {
@@ -47,7 +57,7 @@ try {
   if (-not (Test-Path -LiteralPath $server -PathType Leaf) -or -not (Test-Path -LiteralPath $setpasswd -PathType Leaf)) {
     throw "UltraVNC server tools were not found in $InstallDir."
   }
-  if (-not (Test-Path -LiteralPath $PasswordPath -PathType Leaf)) {
+  if (-not $passwordFileValid) {
     $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
     $random = [Security.Cryptography.RandomNumberGenerator]::Create()
     $bytes = New-Object byte[] 8
