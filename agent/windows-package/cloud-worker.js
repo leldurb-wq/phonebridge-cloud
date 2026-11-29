@@ -365,7 +365,7 @@ async function main() {
   try {
     const { startScreenCaptureStream } = require('./screen-capture');
     screenCapturePublisher=startScreenCaptureStream({
-      frameRate:10,
+      frameRate:15,
       onFrame:frame=>{void publishScreenFrame(frame)},
       onError:error=>reportAgentEvent('screen-capture',error)
     });
