@@ -1,0 +1,66 @@
+/* PhoneBridge TwinDesk-inspired workspace layer.
+   Original PhoneBridge controls and account flows remain the source of truth. */
+:root{--pbx-glass:rgba(11,24,43,.78);--pbx-stroke:rgba(124,190,238,.19);--pbx-accent:#70d7ff}
+body[data-page="overview"] #dynamicWorkspace{background:radial-gradient(ellipse at 72% 0%,#174c8050,transparent 42%),linear-gradient(145deg,#050b17,#071426 58%,#040a14)!important}
+body[data-page="overview"] #dynamicWorkspace .pbx-container{width:min(100%,1600px);max-width:none;margin:0 auto;padding:clamp(16px,2.8vw,38px);display:grid;grid-template-columns:minmax(210px,255px) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto;gap:0 clamp(18px,2.4vw,34px);align-items:start}
+body[data-page="overview"] #dynamicWorkspace .pbx-header{grid-column:1/-1;grid-row:1;position:sticky;top:0;z-index:20;padding:0 0 17px;border-bottom:1px solid var(--pbx-stroke);background:linear-gradient(180deg,#061020f5,#061020d9);backdrop-filter:blur(22px)}
+body[data-page="overview"] #dynamicWorkspace .pbx-brand-mark{border-radius:13px;background:linear-gradient(145deg,#b8f0ff,#419ce9 65%,#6c7dff);color:#041321;box-shadow:0 0 25px #35bfff35}
+body[data-page="overview"] #dynamicWorkspace .pbx-secure{border-color:#51d9b544;background:#51d9b50c}
+body[data-page="overview"] #dynamicWorkspace .pbx-pair-link{border-radius:11px;background:#102944;border:1px solid #3d7097;padding:10px 14px}
+body[data-page="overview"] #dynamicWorkspace .pbx-hero{grid-column:2;grid-row:2;min-width:0;padding:clamp(28px,4vw,58px) 0 24px;grid-template-columns:minmax(0,1.15fr) minmax(180px,.85fr);gap:14px}
+body[data-page="overview"] #dynamicWorkspace .pbx-title{letter-spacing:-.055em}
+body[data-page="overview"] #dynamicWorkspace .pbx-visual{transform:scale(.88);filter:saturate(.9)}
+body[data-page="overview"] #dynamicWorkspace .pbw-session-panel{grid-column:2;grid-row:3;margin:0 0 22px;border:1px solid var(--pbx-stroke);border-radius:18px;background:var(--pbx-glass);backdrop-filter:blur(18px);box-shadow:0 18px 50px #0004}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading{grid-column:1;grid-row:2;align-self:end;padding:26px 0 12px}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading h2{font-size:17px;letter-spacing:-.4px}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading p{font-size:10px;color:#88a8c5}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-count{display:none}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid{grid-column:1;grid-row:3/6;display:grid;grid-template-columns:1fr;gap:7px;position:sticky;top:84px;max-height:calc(100svh - 110px);overflow:auto;padding:0 4px 12px 0;scrollbar-width:thin}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature{min-height:0;padding:12px 13px;border-radius:12px;background:linear-gradient(145deg,#10243ad9,#09182ad9);border-color:#294967;display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;align-items:center}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature:hover{transform:translateX(3px);border-color:#73d9ff;background:#12304c}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-top{grid-column:1;grid-row:1/3;display:grid;gap:3px;justify-items:center}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-top i{font-size:17px}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-top .pbx-status{display:none}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature>span:nth-child(2){grid-column:2;grid-row:1/3}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature>span:nth-child(2) strong{font-size:11px}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature>span:nth-child(2) small{font-size:9px;line-height:1.35}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-bottom{display:none}
+body[data-page="overview"] #dynamicWorkspace .pbx-footer{grid-column:2;grid-row:6;margin-top:14px}
+body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading,body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid{min-width:0}
+body[data-page="overview"] #dynamicWorkspace .pbw-session-head h2{font-size:20px}
+body[data-page="overview"] #dynamicWorkspace .session-review-card{background:#0a1b2e;border-color:#284965}
+body[data-page="overview"] #dynamicWorkspace .session-continue-button{background:linear-gradient(120deg,#a5edff,#55baf0);color:#041323}
+@media(max-width:900px){
+ body[data-page="overview"] #dynamicWorkspace .pbx-container{grid-template-columns:1fr;gap:0;padding:16px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-header,body[data-page="overview"] #dynamicWorkspace .pbx-hero,body[data-page="overview"] #dynamicWorkspace .pbw-session-panel,body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading,body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid,body[data-page="overview"] #dynamicWorkspace .pbx-footer{grid-column:1;position:relative;top:auto;grid-row:auto}
+ body[data-page="overview"] #dynamicWorkspace .pbx-hero{padding:30px 0 20px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature-heading{padding:22px 0 10px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible;gap:8px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature{min-height:86px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature-bottom{display:none}
+ body[data-page="overview"] #dynamicWorkspace .pbx-footer{margin-top:22px}
+}
+@media(max-width:560px){
+ body[data-page="overview"] #dynamicWorkspace .pbx-container{padding:12px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-header{align-items:center}
+ body[data-page="overview"] #dynamicWorkspace .pbx-secure{display:none}
+ body[data-page="overview"] #dynamicWorkspace .pbx-pair-link{font-size:8px;padding:8px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-hero{grid-template-columns:1fr;padding:24px 0 14px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-visual{min-height:155px;transform:scale(.78);margin:-8px 0}
+ body[data-page="overview"] #dynamicWorkspace .pbw-session-panel{padding:13px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature-grid{grid-template-columns:1fr 1fr}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature{padding:10px;grid-template-columns:23px minmax(0,1fr);gap:0 7px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature>span:nth-child(2) strong{font-size:10px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-feature>span:nth-child(2) small{font-size:8px}
+ body[data-page="overview"] #dynamicWorkspace .pbx-footer{font-size:7px;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){body[data-page="overview"] #dynamicWorkspace .pbx-feature{transition:none}}
+
+/* TwinDesk is the primary remote-computer experience. */
+.twindesk-nav-link,.twindesk-mobile-link{color:#a8eaff!important;border:1px solid #4aa6d455!important;border-radius:10px!important;background:linear-gradient(110deg,#102b43,#10213b)!important}
+.twindesk-nav-link:hover,.twindesk-mobile-link:hover{border-color:#7de4ff!important;color:#fff!important}
+.pbx-twindesk-entry{border-color:#68dfff!important;background:linear-gradient(145deg,#123b55,#101d3b)!important}
+.pbx-twindesk-entry .pbx-status{color:#a8f4ff!important}
+.pbx-primary[href="http://twindesk.local"]{box-shadow:0 10px 36px #2acaff45}
+@media(max-width:720px){.twindesk-mobile-link{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px}}
+.twindesk-no-account{display:block;margin-top:16px;padding:12px;border:1px solid #4aa6d455;border-radius:10px;text-align:center;color:#a8eaff!important;background:#102b43}

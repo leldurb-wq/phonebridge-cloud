@@ -1091,6 +1091,8 @@ app.post('/api/agent/enroll',rateLimit(20,10*60*1000),async(req,res)=>{
     const isMember=device.user_id===ticket.user_id||(members||[]).some(row=>row.user_id===ticket.user_id);
     if(!isMember&&(members||[]).length>=10)return res.status(409).json({ok:false,error:'This ThinkPad has reached its limit of 10 authorized PhoneBridge accounts.'});
     existingDevice=device;deviceId=device.id;agentToken=previousAgentToken;reusedCredential=true;
+   }else if(device&&agent?.enabled&&suppliedHash&&agent.token_hash!==suppliedHash&&device.user_id!==ticket.user_id){
+    return res.status(403).json({ok:false,error:'This computer credential does not match the paired device.'});
    }else if(device&&device.user_id===ticket.user_id){
     // The signed-in owner has approved a fresh code from this computer. If its
     // locally saved token is stale/revoked, rotate the token on the same device
