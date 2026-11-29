@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 
@@ -10,9 +11,11 @@ test('TwinDesk is the installed PWA identity and primary remote destination', ()
   const manifest = JSON.parse(read('public/manifest.webmanifest'));
   assert.equal(manifest.name, 'TwinDesk');
   assert.equal(manifest.short_name, 'TwinDesk');
+  assert.equal(manifest.start_url, '/twindesk.html');
   assert.match(html, /<title>TwinDesk/);
   assert.match(html, /href="\/twindesk\.html" class="twindesk-nav-link"/);
-  assert.match(html, /window\.location\.href='http:\/\/twindesk\.local'/);
+  assert.match(html, /window\.location\.href='\/twindesk\.html'/);
+  assert.match(html, /Continue to TwinDesk without a cloud account/);
 });
 
 test('legacy PhoneBridge screen transport no longer auto-starts from page navigation', () => {
@@ -31,13 +34,37 @@ test('Windows bootstrap downloads the official TwinDesk release and verifies its
 
 test('TwinDesk web onboarding explains local pairing and safe remote access', () => {
   const page = read('public/twindesk.html');
-  assert.match(page, /twindesk\.local/);
+  assert.match(page, /http:\/\/twindesk\.local/);
   assert.match(page, /Enable TwinDesk Web/);
   assert.match(page, /Tailscale/);
-  assert.match(page, /Never expose the remote-control port directly/);
+  assert.match(page, /Do not open TwinDesk ports on your router/);
 });
 
 test('TwinDesk third-party attribution and GPL license are retained', () => {
   assert.match(read('public/TWINDESK-ATTRIBUTION.md'), /GPL-3\.0/);
   assert.match(read('public/LICENSE-TWINDESK.txt'), /GNU GENERAL PUBLIC LICENSE/);
+});
+
+test('public homepage is TwinDesk-first and offers direct setup plus optional cloud account', () => {
+  const landing = read('public/landing.html');
+  assert.match(landing, /<title>TwinDesk/);
+  assert.match(landing, /href="\/twindesk\.html"/);
+  assert.match(landing, /OPTIONAL CLOUD ACCOUNT/);
+  assert.doesNotMatch(landing, /PhoneBridge/);
+});
+
+test('TwinDesk setup offers both local discovery and the verified Tailscale endpoint', () => {
+  const page = read('public/twindesk.html');
+  assert.match(page, /http:\/\/twindesk\.local/);
+  assert.match(page, /http:\/\/100\.86\.156\.60/);
+  assert.match(page, /same Tailscale network/);
+});
+
+test('complete Windows launcher archive contains the command, verified installer and instructions', () => {
+  const archive = path.join(root, 'public/downloads/TwinDesk-Windows-Launcher.zip');
+  assert.ok(fs.existsSync(archive));
+  const entries = execFileSync('tar', ['-tf', archive], { encoding: 'utf8' });
+  assert.match(entries, /Install-TwinDesk\.cmd/);
+  assert.match(entries, /Install-TwinDesk\.ps1/);
+  assert.match(entries, /README\.txt/);
 });

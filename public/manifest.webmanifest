@@ -2,7 +2,7 @@
     "name":  "TwinDesk",
     "short_name":  "TwinDesk",
     "description":  "TwinDesk connects your computers, phones and tablets as one desk. Screen sharing, remote input, files, clipboard and device tools.",
-    "start_url":  "/",
+    "start_url":  "/twindesk.html",
     "scope":  "/",
     "display":  "standalone",
     "background_color":  "#050914",
