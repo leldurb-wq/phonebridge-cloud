@@ -18,10 +18,10 @@ Files received from the phone are verified and saved under Documents\PhoneBridge
 
 The connector also reports available Windows hardware details and supports remote brightness and mute controls where the computer hardware exposes those controls. Remote desktop uses the PhoneBridge encrypted WebSocket tunnel and a VNC host bound to 127.0.0.1; never expose VNC port 5900 to the internet.
 
-REMOTE DESKTOP HOST (ONE-TIME SETUP)
+REMOTE DESKTOP SETUP
 
-PhoneBridge V2 uses UltraVNC Server 1.8.3.0 as its current test candidate. It is not included in this ZIP. Download it only from the official UltraVNC website. Start it in application mode first; do not register a Windows service for the initial test.
+On first start, PhoneBridge downloads the official UltraVNC 1.8.3.2 x64 installer from the publisher's official mirror and verifies its published SHA-256 checksum before running it. Windows may ask you to approve an administrator permission prompt. The installer runs silently, configures a random VNC password protected with Windows DPAPI for your Windows account, disables the HTTP viewer and VNC file transfer, and configures the server to listen on localhost only.
 
-In UltraVNC Admin Properties, enable Accept Socket Connections, Loopback Only, Allow Loopback Connections, and VNC Password. Disable the JavaViewer/HTTP connection and leave DSM plugins off. Use a VNC password of at most 8 characters; PhoneBridge asks for it on the phone and does not save it. Verify the server only accepts connections from 127.0.0.1. Never expose TCP 5900 or 5800 to your LAN or the internet.
+The PhoneBridge cloud relay requests the VNC password from the authenticated Windows connector only when the paired account opens a remote desktop session. The password is sent to that account over HTTPS and is not stored in the cloud or connector logs. TCP 5900 must remain inaccessible from the LAN and internet; the setup checks that the server listener is loopback-only and stops the service if that check fails.
 
-Existing device credentials remain under AppData\Local\PhoneBridge\Agent.
+UltraVNC is a separate GPL-3.0 program, downloaded directly from its publisher rather than bundled in the PhoneBridge ZIP. Its source and license are available at https://github.com/ultravnc/UltraVNC.
