@@ -1,3 +1,5 @@
+param([string]$AgentUserSid, [string]$AgentDir)
+
 # PhoneBridge Remote Desktop host bootstrap.
 # Downloads the official UltraVNC installer at first run; PhoneBridge does not redistribute its binaries.
 $ErrorActionPreference = 'Stop'
@@ -7,13 +9,16 @@ $ExpectedSha256 = 'ae1bb545c59e082620997d98589e3aef871e71494cb100144c95608c8323b
 $InstallDir = Join-Path $env:ProgramFiles 'uvnc bvba\UltraVNC'
 $ConfigDir = Join-Path $env:ProgramData 'UltraVNC'
 $ConfigPath = Join-Path $ConfigDir 'ultravnc.ini'
-$AgentDir = Join-Path $env:LOCALAPPDATA 'PhoneBridge\Agent'
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $AgentUserSid) { $AgentUserSid = $identity.User.Value }
+if (-not $AgentDir) { $AgentDir = Join-Path $env:LOCALAPPDATA 'PhoneBridge\Agent' }
 $PasswordPath = Join-Path $AgentDir 'remote-desktop-password.dpapi'
+Add-Type -AssemblyName System.Security
 $passwordFileValid = $false
 if (Test-Path -LiteralPath $PasswordPath -PathType Leaf) {
   try {
-    $protected = (Get-Content -Raw -LiteralPath $PasswordPath).Trim()
-    $null = ConvertTo-SecureString -String $protected
+    $protected = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $PasswordPath).Trim())
+    $null = [Security.Cryptography.ProtectedData]::Unprotect($protected, $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
     $passwordFileValid = $true
   } catch {
     Remove-Item -LiteralPath $PasswordPath -Force -ErrorAction SilentlyContinue
@@ -30,10 +35,9 @@ if ((Test-Path -LiteralPath $existingServer -PathType Leaf) -and
     exit 0
   }
 }
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'))
+  $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'),'-AgentUserSid',$AgentUserSid,'-AgentDir',('"' + $AgentDir + '"'))
   $p = Start-Process powershell.exe -Verb RunAs -ArgumentList $args -Wait -PassThru
   exit $p.ExitCode
 }
@@ -64,10 +68,11 @@ try {
     try { $random.GetBytes($bytes) } finally { $random.Dispose() }
     $passwordChars = foreach ($b in $bytes) { $alphabet[[int]($b % $alphabet.Length)] }
     $password = -join $passwordChars
-    $secure = ConvertTo-SecureString -String $password -AsPlainText -Force
-    $secure | ConvertFrom-SecureString | Set-Content -LiteralPath $PasswordPath -Encoding ASCII
-    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    & icacls.exe $PasswordPath '/inheritance:r' '/grant:r' ('*' + $sid + ':F') | Out-Null
+    $plainBytes = [Text.Encoding]::UTF8.GetBytes($password)
+    $protectedBytes = [Security.Cryptography.ProtectedData]::Protect($plainBytes, $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
+    [Convert]::ToBase64String($protectedBytes) | Set-Content -LiteralPath $PasswordPath -Encoding ASCII
+    [Array]::Clear($plainBytes, 0, $plainBytes.Length)
+    & icacls.exe $PasswordPath '/inheritance:r' '/grant:r' ('*' + $AgentUserSid + ':F') | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Could not restrict access to the local remote-desktop credential.' }
     $set = Start-Process -FilePath $setpasswd -ArgumentList @($password) -Wait -PassThru -WindowStyle Hidden
     if ($set.ExitCode -ne 0) {
@@ -76,7 +81,6 @@ try {
     }
     $password = $null
     $passwordChars = $null
-    $secure = $null
   }
   if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw "UltraVNC configuration was not created at $ConfigPath." }
   $ini = Get-Content -LiteralPath $ConfigPath -Raw
