@@ -8,39 +8,31 @@ const zlib=require('node:zlib');
 const root=path.join(__dirname,'..');
 const html=()=>fs.readFileSync(path.join(root,'public/index.html'),'utf8');
 
-test('cloud entrypoint presents the refreshed customer PhoneBridge navigation and welcome flow',()=>{
+test('cloud entrypoint presents the TwinDesk-first customer navigation and cloud companion',()=>{
  const page=html();
- for(const label of ['Welcome','Overview','Pair a device','Computer','About Device','File transfer','Drive','Audio player','Video player','Sync','Workspace','Help & privacy','Setup','Security'])assert.match(page,new RegExp('>'+label+'(?: player)?<\/a>','i'));
- assert.match(page,/id="mainContent"/);assert.match(page,/id="accountGate"/);assert.match(page,/id="cloudStageNotice"/);
- assert.ok(page.includes("const pageNames=['welcome','session','pairing','overview'"));assert.ok(page.includes("renderCurrentSessions(initialDevices);const requested=location.hash.slice(1);showPage(initialDevices===null||initialDevices?.length?'session':pageNames.includes(requested)?requested:'welcome')"));
- for(const feature of ['computer','about-device','transfer','library','sync','notes','audio','video','pairing','setup','help'])assert.match(page,new RegExp('data-page-link="'+feature+'"'));
- assert.match(page,/welcomePairButton/);assert.match(page,/feature-open/);assert.match(page,/PHONE-FIRST DASHBOARD/);assert.doesNotMatch(page,/Dual AI|AI Control Room|Agent Console|openAgentConsole/);
+ assert.ok(page.includes('<title>TwinDesk'));
+ assert.ok(page.includes('href="/twindesk.html" class="twindesk-nav-link"'));
+ assert.ok(page.includes('href="/twindesk.html"'));
+ assert.ok(page.includes('id="mainContent"'));assert.ok(page.includes('id="accountGate"'));assert.ok(page.includes('id="cloudStageNotice"'));
+ assert.ok(page.includes('Continue to TwinDesk without a cloud account'));
+ assert.ok(page.includes('File transfer'));assert.ok(page.includes('Drive'));
+ assert.ok(!page.includes('Agent Console')&&!page.includes('openAgentConsole'));
 });
-
-test('post-pairing opens the cinematic feature workspace only after a fresh online check-in',()=>{
+test('pairing and computer routes hand remote desktop to TwinDesk Web',()=>{
  const page=html();
- assert.match(page,/const online=\(devices\|\|\[\]\)\.find\(device=>device\.connected&&\(!pairingBaseline\.has\(device\.id\)\|\|device\.lastSeenAt!==pairingBaseline\.get\(device\.id\)\)\)/);
- assert.match(page,/showPage\('overview'\);toast\(online\.name\+' is online\. Your workspace is ready\.'\)/);
- assert.match(page,/const baseline=new Map\(\(before\|\|\[\]\)\.map\(device=>\[device\.id,device\.lastSeenAt\|\|null\]\)\)/);
- assert.match(page,/showPage\('overview'\);toast\(online\.name\+' connected\. Your workspace is ready\.'\)/);
- assert.match(page,/class="pbx-feature-grid"/);
- assert.equal((page.match(/class="pbx-feature(?: is-limited)?"/g)||[]).length,12);
- for(const feature of ['File transfer','Private Drive','My devices','About Device','Audio files','Video files','Secure pairing','Help & privacy','Folder sync','Workspace notes','Screen access','Security controls'])assert.ok(page.includes('<strong>'+feature+'</strong>'),feature+' appears in the workspace');
- assert.match(page,/<a class="pbx-feature" href="#computer" data-page-link="computer"><span class="pbx-feature-top"><i>▣<\/i><b class="pbx-status is-live">CONNECTOR REQUIRED<\/b><\/span><span><strong>Screen access<\/strong>/);
- assert.match(page,/@keyframes pbx-orbit/);assert.match(page,/@keyframes pbx-card-enter/);assert.match(page,/pbx-workspace-enter/);
- assert.match(page,/body\[data-page\]:not\(\[data-page="overview"\]\) #workspace>#dynamicWorkspace/);
- assert.match(page,/body\[data-page="computer"\] #workspace>#deviceManager/);
+ assert.ok(page.includes("if(name==='computer'||name==='about-device'||name==='pairing'){window.location.href='/twindesk.html';return}"));
+ assert.ok(page.includes('id="pbx-feature-grid"')||page.includes('class="pbx-feature-grid"'));
+ assert.ok(page.includes('href="/twindesk.html"'));
+ assert.ok(page.includes('Legacy PhoneBridge screen transport is retired from the primary UI'));
 });
-
-test('workspace feature pages share a back-to-workspace control',()=>{
+test('workspace feature pages retain a back-to-workspace control',()=>{
  const page=html();
- assert.match(page,/<div class="workspace-backbar" aria-label="Workspace navigation">[\s\S]*?href="#overview" data-page-link="overview" aria-label="Back to PhoneBridge workspace"[\s\S]*?BACK TO WORKSPACE/);
+ assert.ok(page.includes('<div class="workspace-backbar" aria-label="Workspace navigation">'));
+ assert.ok(page.includes('aria-label="Back to TwinDesk workspace"'));
+ assert.ok(page.includes('BACK TO WORKSPACE'));
  const backStyle=page.slice(page.indexOf('id="pbx-workspace-back-navigation"'),page.indexOf('</style>',page.indexOf('id="pbx-workspace-back-navigation"')));
  for(const route of ['transfer','library','computer','about-device','help','pairing','session','audio','video','sync','notes','security','setup'])assert.ok(backStyle.includes('body[data-page="'+route+'"] .workspace-backbar'),route+' page displays the back control');
- assert.match(page,/document\.querySelectorAll\('\[data-page-link\]'\)\.forEach\(a=>a\.addEventListener\('click',e=>\{e\.preventDefault\(\);showPage\(a\.dataset\.pageLink\)\}\)\)/);
- assert.match(backStyle,/\.workspace-back-button\{[\s\S]*background:linear-gradient\(120deg,#102b43,#0a1a2d\)/);
 });
-
 test('main workspace always shows paired sessions and the desktop welcome view fits the viewport',()=>{
  const page=html();
  assert.match(page,/id="workspaceSessionList"/);assert.match(page,/id="workspaceRefreshSessions"/);assert.match(page,/id="workspaceSessionCount"/);
@@ -188,13 +180,12 @@ test('main PhoneBridge pages keep cloud storage separate and route remote deskto
  assert.ok(page.includes('id="videoPlayerPage"'));
 });
 
-test('live screen controls are visible in the rendered computer page',()=>{
+test('legacy PhoneBridge remote controls are not the primary remote route',()=>{
  const page=html();
- assert.doesNotMatch(page,/#computerPage> :not\(#cloudComputerWorkspace\)\{display:none!important\}/);
- assert.match(page,/id="liveScreen"/);assert.match(page,/id="screenFrame"/);assert.match(page,/api\/screen\/ticket/);assert.match(page,/api\/screen\/frame\?ticket=/);
- assert.doesNotMatch(page,/Agent Console|openAgentConsole/);
+ assert.ok(page.includes("if(name==='computer'||name==='about-device'||name==='pairing'){window.location.href='/twindesk.html';return}"));
+ assert.ok(page.includes('Legacy PhoneBridge screen transport is retired from the primary UI'));
+ assert.ok(!page.includes("localStorage.getItem('phonebridge.liveScreen')==='1'){screenRunning=true"));
 });
-
 test('screen controls fit rotated desktop within the live phone viewport',()=>{const page=html();const capture=page.slice(page.indexOf('async function captureThinkPadScreen()'),page.indexOf('function applyScreenRotation()'));assert.match(capture,/video\.videoWidth/);assert.match(capture,/canvas\.toBlob/);assert.doesNotMatch(capture,/api\(/);const rotation=page.slice(page.indexOf('function applyScreenRotation()'),page.indexOf('let screenFrameHomeMarker'));assert.match(rotation,/visualViewport/);assert.match(rotation,/Math\.min\(viewportW\/sourceH,viewportH\/sourceW\)/);assert.match(rotation,/setProperty\('width',[\s\S]*?'important'\)/);assert.match(rotation,/setProperty\('height',[\s\S]*?'important'\)/);assert.match(rotation,/setProperty\('position','absolute','important'\)/);assert.match(rotation,/translate\(-50%,-50%\) rotate\(/);assert.match(rotation,/setProperty\('left','50%','important'\)/);assert.doesNotMatch(page,/100dvh!important;height:100vw!important/);assert.match(page,/loadedmetadata'[\s\S]*?applyScreenRotation/);assert.match(page,/orientationchange/);assert.match(page,/visualViewport\?\.addEventListener\('resize'/);assert.match(page,/function connectLiveScreen\(\)[\s\S]*?attachDirectScreenTouch\(video\)/);assert.match(page,/window\.setScreenView=function\(mode\)/);assert.match(page,/screenRtcPeer/)});
 
 test('main PhoneBridge computer view keeps pairing and status without task tools or history',()=>{
@@ -236,7 +227,6 @@ test('TwinDesk owns primary Safari pairing while cloud enrollment stays an optio
 });
 
 
-});
 
 test('cloud CORS allows the Render app and the official PhoneBridge custom domain only',()=>{
  const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
@@ -311,11 +301,11 @@ test('pairing and command relay use reviewed migrations in order and service-rol
 });
 
 
-test('paired computer profiles are reported by the Windows agent and shown with each session',()=>{
+test('paired computer profiles remain available while remote controls belong to TwinDesk',()=>{
  const worker=fs.readFileSync(path.join(root,'agent/cloud-worker.js'),'utf8');const server=fs.readFileSync(path.join(root,'server.js'),'utf8');const page=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
- assert.match(worker,/function getComputerInfo\(\)/);assert.match(worker,/deviceInfo:getComputerInfo\(\)/);assert.match(worker,/batteryPercent/);assert.match(worker,/WmiMonitorBrightness/);assert.match(server,/device_info:clean/);assert.match(server,/deviceInfo:d\.device_info\|\|\{\}/);assert.match(page,/device\.deviceInfo\|\|\{\}/);assert.match(page,/info\.processor/);assert.match(page,/info\.graphics/);assert.match(page,/ABOUT DEVICE/);assert.match(page,/data-device-brightness/);assert.match(page,/data-device-action=\"volume_up\"/);assert.match(page,/data-device-setting=\"bluetooth\"/);
+ assert.ok(worker.includes('function getComputerInfo()'));assert.ok(worker.includes('deviceInfo:getComputerInfo()'));assert.ok(worker.includes('batteryPercent'));assert.ok(worker.includes('WmiMonitorBrightness'));assert.ok(server.includes('device_info:clean'));assert.ok(server.includes('deviceInfo:d.device_info||{}'));
+ assert.ok(page.includes('href="/twindesk.html"'));assert.ok(page.includes("window.location.href='/twindesk.html'"));
 });
-
 test('pairing codes are created only for the bearer account, expire in five minutes and are stored as HMACs',()=>{
  const server=fs.readFileSync(path.join(root,'server.js'),'utf8');const begin=server.indexOf("app.post('/api/enrollments'");const end=server.indexOf('// Owner-authenticated command queue',begin);const route=server.slice(begin,end);
  assert.match(route,/const user = await requireOwner\(req,res\)/);assert.match(route,/user_id:user\.id/);assert.match(route,/Date\.now\(\) \+ 5 \* 60 \* 1000/);assert.match(route,/hashEnrollmentCode\(code,serviceKey\)/);assert.match(route,/rateLimit\(10,10\*60\*1000\)/);
@@ -445,4 +435,10 @@ test('workspace folders, sync, notes and security endpoints are connected and ac
  assert.match(page,/pathOnly==='\/api\/security\/events'&&method==='GET'/);
  assert.match(page,/x\.setRequestHeader\('Authorization','Bearer '\+token\)/,'sync uploads attach the current account token');
  assert.match(page,/history\.slice\(0,20\)/,'sync history is visible in the workspace');
+});
+
+test('agent refuses mismatched saved credentials when an existing paired computer belongs to another account',()=>{
+ const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
+ assert.ok(server.includes('agent?.enabled&&suppliedHash&&agent.token_hash!==suppliedHash&&device.user_id!==ticket.user_id'));
+ assert.ok(server.includes("status(403).json({ok:false,error:'This computer credential does not match the paired device.'})"));
 });

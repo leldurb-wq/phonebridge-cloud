@@ -33,11 +33,17 @@
 </div>
 <div class="note"><b>Safari boundaries:</b> Safari Web can view and control the computer. It does not send the iPhone's own screen to the computer; use iPhone Control Centre → Screen Mirroring → the TwinDesk AirPlay receiver for that. Native TwinDesk apps have extra capabilities and connection methods that a browser cannot provide. Safari Web pairing itself uses the local network; Tailscale is not required.</div>
 <h2>PhoneBridge Cloud Drive + TwinDesk Files</h2>
-<p>TwinDesk's Files page transfers directly between the iPhone and this computer. PhoneBridge Cloud Drive is the optional online storage layer. To keep a file in both places, send it to the computer with TwinDesk Files, then open PhoneBridge Cloud Drive and upload it. To send a cloud file to the computer, download it from Drive and then send it through TwinDesk Files. This preserves the existing private cloud account and transfer history; it does not pretend the two different sync engines are one automatic folder.</p>
+<p>TwinDesk Files moves files directly between your iPhone and this computer. PhoneBridge Cloud Drive keeps private online copies. You can connect the two with PhoneBridge's existing safe folder-sync feature.</p>
+<div class="steps">
+<div class="step"><span class="num">1</span><div><b>Choose a dedicated TwinDesk Received folder</b><small>In TwinDesk on Windows, open Settings → General → Received files and choose a dedicated folder such as Documents/TwinDesk Received. This keeps synced files separate from your other Downloads.</small></div></div>
+<div class="step"><span class="num">2</span><div><b>Connect that folder to PhoneBridge Drive</b><small>On the ThinkPad, open PhoneBridge Cloud Sync in Chrome or Edge, choose the same folder and enable automatic sync. New and changed files are copied to your private Drive every 60 seconds while that cloud tab stays open. Deleting a local file never silently deletes its Drive copy.</small></div></div>
+<div class="step"><span class="num">3</span><div><b>Send a cloud file back to your phone</b><small>Download the Drive file into the TwinDesk Received folder, then use TwinDesk Web → Files to send it to your iPhone.</small></div></div>
+</div>
+<div class="note"><b>Important:</b> Folder sync is configured on the ThinkPad in Chrome or Edge; iPhone Safari does not grant unrestricted folder access. It is a safe one-way copy into cloud Drive, not a bidirectional TwinDesk Drive mirror. Ordinary manual upload/download remains available too.</div>
 <div class="actions">
+<a class="btn secondary" href="/app#sync">SET UP CLOUD FOLDER SYNC ↗</a>
 <a class="btn secondary" href="/app#library">OPEN PHONEBRIDGE CLOUD DRIVE ↗</a>
 <a class="btn secondary" href="/app#transfer">OPEN FILE TRANSFER ↗</a>
-<a class="btn secondary" href="/app">OPEN CLOUD ACCOUNT ↗</a>
 </div>
 <div class="foot">TWIN DESK 3.2.1 · GPL-3.0 · OFFICIAL TWIN DESK WEB CLIENT · OPTIONAL PHONEBRIDGE CLOUD SERVICES</div>
 </section></main></body></html>

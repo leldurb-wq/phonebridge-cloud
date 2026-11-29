@@ -60,14 +60,18 @@ test('Safari onboarding covers supported TwinDesk remote features and Home Scree
   }
 });
 
-test('PhoneBridge Cloud Drive and TwinDesk Files have explicit cross-service entry points', () => {
+test('PhoneBridge Cloud Drive syncs the TwinDesk Received folder and keeps the reverse handoff explicit', () => {
   const page = read('public/twindesk.html');
+  const readme = read('public/downloads/README.txt');
+  assert.ok(page.includes('href="/app#sync"'));
   assert.ok(page.includes('href="/app#library"'));
   assert.ok(page.includes('href="/app#transfer"'));
-  assert.ok(page.includes('it does not pretend the two different sync engines are one automatic folder'));
-  assert.ok(page.includes('send it to the computer with TwinDesk Files'));
+  assert.ok(page.includes('Settings → General → Received files'));
+  assert.ok(page.includes('every 60 seconds while that cloud tab stays open'));
+  assert.ok(page.includes('not a bidirectional TwinDesk Drive mirror'));
+  assert.ok(readme.includes('enable automatic sync'));
+  assert.ok(readme.includes('every 60 seconds'));
 });
-
 test('TwinDesk third-party attribution and GPL license are retained', () => {
   assert.ok(read('public/TWINDESK-ATTRIBUTION.md').includes('GPL-3.0'));
   assert.ok(read('public/LICENSE-TWINDESK.txt').includes('GNU GENERAL PUBLIC LICENSE'));
