@@ -29,7 +29,7 @@ const logPath = path.join(credentialDir, 'connector.log');
 const remoteDesktopPasswordPath = path.join(credentialDir, 'remote-desktop-password.dpapi');
 function getRemoteDesktopPassword() {
   if (process.platform !== 'win32' || !fs.existsSync(remoteDesktopPasswordPath)) return '';
-  const script = '$secure=Get-Content -Raw -LiteralPath $args[0] | ConvertTo-SecureString; $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }';
+  const script = '$secure=(Get-Content -Raw -LiteralPath $args[0]).Trim() | ConvertTo-SecureString; $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }';
   const value = execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-Command',script,remoteDesktopPasswordPath], { encoding:'utf8', windowsHide:true, stdio:'pipe', timeout:8000 }).trim();
   return /^[A-Za-z0-9]{8}$/.test(value) ? value : '';
 }
