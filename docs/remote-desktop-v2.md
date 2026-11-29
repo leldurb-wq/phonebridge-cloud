@@ -20,10 +20,10 @@ The production WebRTC path remains untouched. V2 is not deployed or enabled in p
 
 ## Windows VNC host selection
 - TigerVNC WinVNC is rejected because upstream no longer supports its Windows server.
-- Current candidate: TightVNC 4.1.0. Its free edition is available for personal and commercial use; the official project documents a compatibility VNC-authentication mode in addition to its newer SRP-6a method.
-- noVNC does not implement TightVNC 4's SRP-6a method. The host must therefore be configured for its compatible VNC authentication mode, and the user enters that password in PhoneBridge when prompted.
-- TightVNC 4.1.0 has not yet been installed or tested on the T430. Verify the server's loopback-only setting, its authentication compatibility, and its application-mode startup before recommending it to beta users. Do not silently install a remote-access server or register a privileged Windows service.
-- Do not bundle third-party server binaries until redistribution terms are confirmed. Use the official vendor download for any user-approved install.
+- Current candidate: UltraVNC Server 1.8.3.0. The official release notes explicitly include noVNC compatibility and multi-monitor support. Its server settings support application mode as well as service mode, plus explicit Loopback Only and Allow Loopback controls.
+- Use the standard VNC Password authentication mode supported by noVNC. Classic VNC passwords are limited to 8 characters; PhoneBridge prompts for the password in the browser and does not persist it. Do not enable DSM plugins or HTTP/JavaViewer for this tunnel.
+- Configure LoopbackOnly=1 and AllowLoopback=1 so the agent can connect from 127.0.0.1 while other network interfaces are rejected. Verify the actual listener address and test from another LAN device before accepting the setup.
+- UltraVNC 1.8.3.0 has not yet been installed or tested on the T430. Start in application mode first; do not silently register a privileged Windows service. Do not bundle its GPL binaries in the PhoneBridge agent ZIP; use the official vendor download for any user-approved install.
 
 ## Implemented in this branch
 - Authenticated WSS agent endpoint verifies the existing device-agent token hash against the enabled `device_agents` record.

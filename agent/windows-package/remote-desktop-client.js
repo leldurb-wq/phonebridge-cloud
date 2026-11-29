@@ -86,6 +86,7 @@ function startRemoteDesktopClient({ cloudUrl, getCredentials, report, port = 590
         return ws.close(1003, 'Unknown relay control message');
       }
       if (!currentSocket || currentSocket.destroyed || !currentSocket.writable) return ws.close(1011, 'Local VNC server is not connected');
+      if (currentSocket.writableLength > 4 * 1024 * 1024) return ws.close(1013, 'Local VNC server is too slow');
       currentSocket.write(data);
     });
     ws.on('error', error => { if (!stopped) report?.('remote-desktop-tunnel-error', error); });
