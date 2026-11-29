@@ -1,6 +1,7 @@
 'use strict';
 require('dotenv').config();
 const express = require('express');
+const http = require('node:http');
 const helmet = require('helmet');
 const path = require('path');
 const crypto = require('node:crypto');
@@ -20,7 +21,9 @@ const { generatePairingCode, hashEnrollmentCode, hashLegacyPairingCode } = requi
 const { isDeviceOnline } = require('./agent/device-status');
 const { getClientAddress } = require('./agent/client-address');
 const { installWebRtcSignalRoutes } = require('./agent/webrtc-signal-routes');
+const { installRemoteDesktopRelay } = require('./agent/remote-desktop-relay');
 const app = express();
+const httpServer = http.createServer(app);
 const port = Number(process.env.PORT || 3000);
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
@@ -51,7 +54,7 @@ app.use(helmet({
       styleSrc:["'self'","'unsafe-inline'"],
       imgSrc:["'self'",'data:','blob:','https:'],
       mediaSrc:["'self'",'blob:','https://*.supabase.co'],
-      connectSrc:["'self'",'http://127.0.0.1:32145','https://*.supabase.co','wss://*.supabase.co'],
+      connectSrc:["'self'",'http://127.0.0.1:32145','https://*.supabase.co','wss://*.supabase.co','wss://phonebridge.msbundle.store','wss://phonebridge-cloud.onrender.com'],
       frameAncestors:["'none'"],
       baseUri:["'self'"],
       formAction:["'self'"]
@@ -904,8 +907,8 @@ app.delete('/api/devices/:deviceId',rateLimit(10,10*60*1000),async(req,res)=>{
  const deviceId=req.params.deviceId;if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId))return res.status(400).json({ok:false,error:'Choose a valid device.'});
  try{
   const {data:device,error:lookupError}=await supabaseAdmin.from('devices').select('id,user_id').eq('id',deviceId).maybeSingle();if(lookupError)throw lookupError;if(!device)return res.status(404).json({ok:false,error:'That device was not found.'});
-  if(device.user_id===user.id){const {data,error}=await supabaseAdmin.from('devices').delete().eq('id',deviceId).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data)return res.status(404).json({ok:false,error:'That computer was not found in your account.'});await recordSecurityEvent(user.id,'device_revoked','All accounts · '+deviceId);return res.json({ok:true,revoked:true,scope:'all_accounts'});}
-  const {data,error}=await supabaseAdmin.from('device_access').delete().eq('device_id',deviceId).eq('user_id',user.id).select('device_id').maybeSingle();if(error)throw error;if(!data)return res.status(404).json({ok:false,error:'That computer is not paired to this account.'});await recordSecurityEvent(user.id,'device_revoked','This account · '+deviceId);return res.json({ok:true,revoked:true,scope:'this_account'});
+  if(device.user_id===user.id){const {data,error}=await supabaseAdmin.from('devices').delete().eq('id',deviceId).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data)return res.status(404).json({ok:false,error:'That computer was not found in your account.'});remoteDesktopRelay.closeDevice(deviceId);await recordSecurityEvent(user.id,'device_revoked','All accounts · '+deviceId);return res.json({ok:true,revoked:true,scope:'all_accounts'});}
+  const {data,error}=await supabaseAdmin.from('device_access').delete().eq('device_id',deviceId).eq('user_id',user.id).select('device_id').maybeSingle();if(error)throw error;if(!data)return res.status(404).json({ok:false,error:'That computer is not paired to this account.'});remoteDesktopRelay.closeViewer(deviceId,user.id);await recordSecurityEvent(user.id,'device_revoked','This account · '+deviceId);return res.json({ok:true,revoked:true,scope:'this_account'});
  }catch(_){return res.status(503).json({ok:false,error:'Could not revoke this computer access.'});}
 
 });
@@ -916,6 +919,7 @@ app.post('/api/devices/revoke-all',rateLimit(3,10*60*1000),async(req,res)=>{
  const user=await requireOwner(req,res);if(!user)return;
  if(!supabaseAdmin)return res.status(503).json({ok:false,error:'Device service is not configured.'});
  try{
+  const priorDeviceIds=await getAccessibleDeviceIds(user.id);
   const {error:enrollmentError}=await supabaseAdmin.from('device_enrollments').delete().eq('user_id',user.id);
   if(enrollmentError)throw enrollmentError;
   const {error:accessError}=await supabaseAdmin.from('device_access').delete().eq('user_id',user.id);
@@ -924,6 +928,8 @@ app.post('/api/devices/revoke-all',rateLimit(3,10*60*1000),async(req,res)=>{
   if(deviceError)throw deviceError;
   const {error:phoneError}=await supabaseAdmin.from('phone_transfer_clients').delete().eq('user_id',user.id);
   if(phoneError)throw phoneError;
+  for(const id of priorDeviceIds)remoteDesktopRelay.closeViewer(id,user.id);
+  for(const device of removedDevices||[])remoteDesktopRelay.closeDevice(device.id);
   await recordSecurityEvent(user.id,'all_devices_revoked','All paired computers, phone clients and pending pairing codes revoked');
   return res.json({ok:true,revoked:true,computersRevoked:(removedDevices||[]).length,phoneClientsRevoked:true,pendingPairingsRevoked:true});
  }catch(error){
@@ -1048,6 +1054,7 @@ async function recordAgentHeartbeat(req,res) {
   }
 }
 installWebRtcSignalRoutes({app,crypto,supabaseAdmin,requireOwner,rateLimit,getAccessibleDeviceIds});
+const remoteDesktopRelay = installRemoteDesktopRelay({app,httpServer,crypto,supabaseAdmin,requireOwner,hasDeviceAccess,rateLimit});
 app.post('/api/agent/heartbeat', rateLimit(300,60*1000), rateLimit(60,60*1000,agentRateScope), recordAgentHeartbeat);
 // Authenticated Windows-agent command relay. The RPC verifies the per-device token hash.
 app.post('/api/agent/commands/claim', rateLimit(300,60*1000), rateLimit(60,60*1000,agentRateScope), async(req,res)=>{
@@ -1165,4 +1172,4 @@ app.use((err,req,res,next)=>{
   console.error('Unhandled server error:', err instanceof Error ? err.message : 'Unknown error');
   return res.status(500).json({ok:false,error:'The request could not be completed.'});
 });
-app.listen(port,'0.0.0.0',()=>console.log('Phone Bridge Cloud listening on '+port));
+httpServer.listen(port,'0.0.0.0',()=>console.log('Phone Bridge Cloud listening on '+port));
