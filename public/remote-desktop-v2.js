@@ -10,6 +10,7 @@ style.textContent = '#screenFrame{position:relative;overflow:hidden}#screenFrame
 document.head.appendChild(style);
 let rfb = null;
 let activeDeviceId = '';
+let remoteDesktopPassword = '';
 
 function say(message) {
   if (status) status.textContent = message;
@@ -41,6 +42,7 @@ function closeViewer(message = 'Remote desktop disconnected.') {
     frame.appendChild(placeholder);
   }
   activeDeviceId = '';
+  remoteDesktopPassword = '';
   if (button) button.textContent = 'Connect live screen';
   say(message);
   if (meta) meta.textContent = 'Remote desktop uses the authenticated PhoneBridge tunnel.';
@@ -67,6 +69,7 @@ async function connectViewer() {
       body: JSON.stringify({ deviceId })
     });
     if (!grant?.ticket) throw new Error('PhoneBridge did not issue a remote desktop ticket.');
+    remoteDesktopPassword = typeof grant.password === 'string' ? grant.password : '';
     const endpoint = new URL('/api/remote-desktop/viewer?ticket=' + encodeURIComponent(grant.ticket), location.href);
     endpoint.protocol = 'wss:';
     frame.replaceChildren();
@@ -97,9 +100,13 @@ async function connectViewer() {
     });
     client.addEventListener('credentialsrequired', () => {
       if (rfb !== client) return;
-      const password = window.prompt('Enter the remote desktop password for this ThinkPad.');
-      if (password === null) return closeViewer('Remote desktop sign-in cancelled.');
-      client.sendCredentials({ password });
+      if (remoteDesktopPassword) {
+        client.sendCredentials({ password: remoteDesktopPassword });
+      } else {
+        const password = window.prompt('Enter the remote desktop password for this ThinkPad.');
+        if (password === null) return closeViewer('Remote desktop sign-in cancelled.');
+        client.sendCredentials({ password });
+      }
     });
     client.addEventListener('securityfailure', event => {
       if (rfb === client) say('Remote desktop security check failed: ' + (event.detail?.reason || 'authentication rejected'));
