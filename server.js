@@ -1,6 +1,9 @@
 'use strict';
 require('dotenv').config();
 const express = require('express');
+const http = require('node:http');
+const { WebSocketServer } = require('ws');
+const { NativeRelayRegistry } = require('./agent/native-relay');
 const helmet = require('helmet');
 const path = require('path');
 const crypto = require('node:crypto');
@@ -1165,4 +1168,39 @@ app.use((err,req,res,next)=>{
   console.error('Unhandled server error:', err instanceof Error ? err.message : 'Unknown error');
   return res.status(500).json({ok:false,error:'The request could not be completed.'});
 });
-app.listen(port,'0.0.0.0',()=>console.log('Phone Bridge Cloud listening on '+port));
+const httpServer = http.createServer(app);
+const nativeRelay = new NativeRelayRegistry();
+const nativeRelayWss = new WebSocketServer({
+  noServer: true,
+  maxPayload: 64 * 1024,
+  perMessageDeflate: false,
+});
+httpServer.on('upgrade', (req, socket, head) => {
+  let pathname = '';
+  try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch (_) {}
+  if (pathname !== '/ws/native-relay') {
+    socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  const origin = req.headers.origin;
+  if (origin && !allowedOrigins.has(String(origin).replace(/\/+$/, ''))) {
+    socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  nativeRelayWss.handleUpgrade(req, socket, head, (ws) => nativeRelay.attach(ws, req));
+});
+httpServer.listen(port, '0.0.0.0', () => console.log('Phone Bridge Cloud listening on ' + port));
+
+let shuttingDown = false;
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  nativeRelay.close();
+  nativeRelayWss.close();
+  httpServer.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 8000).unref();
+}
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
