@@ -28,14 +28,20 @@ function sendJson(peer, value) {
 }
 
 class NativeRelayRegistry {
-  constructor({ maxBufferedBytes = 512 * 1024, inviteMaxMs = 5 * 60 * 1000, maxPeers = 4000, maxHosts = 1000 } = {}) {
+  constructor({ maxBufferedBytes = 512 * 1024, inviteMaxMs = 5 * 60 * 1000, maxPeers = 4000, maxHosts = 1000, now = Date.now } = {}) {
     this.hosts = new Map();
     this.peers = new Set();
+    this.pairingCodes = new Map();
+    this.pairingCodeStates = new Map();
+    this.redemptionAttempts = new Map();
     this.maxPeers = maxPeers;
     this.maxHosts = maxHosts;
     this.maxBufferedBytes = maxBufferedBytes;
     this.inviteMaxMs = inviteMaxMs;
+    this.now = now;
     this.closed = false;
+    this._pairingCleanup = setInterval(() => this._cleanupPairingCodes(), 30 * 1000);
+    if (typeof this._pairingCleanup.unref === 'function') this._pairingCleanup.unref();
   }
 
   attach(ws, req) {
@@ -75,6 +81,9 @@ class NativeRelayRegistry {
       if (!message || typeof message !== 'object' || Array.isArray(message)) return this._reject(peer, 'protocol');
       if (message.type === 'host') return this._registerHost(peer, message);
       if (message.type === 'join' || message.type === 'pair') return this._join(peer, message);
+      if (['pairing-code-redeem', 'code-redeem', 'redeem-code'].includes(message.type)) {
+        return this._redeemPairingCode(peer, message);
+      }
       return this._reject(peer, 'protocol');
     }
 
@@ -115,6 +124,14 @@ class NativeRelayRegistry {
     }
     if (!message || typeof message !== 'object' || Array.isArray(message)) return this._reject(peer, 'protocol');
 
+    if (['pairing-code-register', 'code-register', 'register-code'].includes(message.type)) {
+      return this._registerPairingCode(peer, message);
+    }
+
+    if (['pairing-code-cancel', 'code-cancel', 'cancel-code'].includes(message.type)) {
+      return this._cancelPairingCode(peer, message);
+    }
+
     if (message.type === 'invite') {
       const capabilityHash = String(message.capabilityHash || '');
       const ttl = Number(message.ttlMs);
@@ -139,6 +156,156 @@ class NativeRelayRegistry {
     }
 
     return this._reject(peer, 'protocol');
+  }
+
+  _registerPairingCode(host, message) {
+    const code = message.code;
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code) ||
+        Object.keys(message).some((key) => !['type', 'code'].includes(key))) {
+      return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-invalid' });
+    }
+    const now = this.now();
+    const existing = this.pairingCodes.get(code);
+    if (existing && existing.expiresAt > now) {
+      return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-in-use' });
+    }
+    if (existing) {
+      this.pairingCodes.delete(code);
+      this.pairingCodeStates.set(code, { status: 'expired', expiresAt: now + 5 * 60 * 1000 });
+    }
+    const previous = this.pairingCodeStates.get(code);
+    if (previous && previous.expiresAt > now) {
+      return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-in-use' });
+    }
+    if (previous) this.pairingCodeStates.delete(code);
+    const expiresAt = now + 5 * 60 * 1000;
+    this.pairingCodes.set(code, {
+      host,
+      expiresAt,
+    });
+    this.pairingCodeStates.delete(code);
+    return sendJson(host, {
+      type: 'pairing-code-ready',
+      expiresAt,
+      expiresInSeconds: 300,
+    });
+  }
+
+  _cancelPairingCode(host, message) {
+    let cancelled = 0;
+    const hasCode = Object.prototype.hasOwnProperty.call(message, 'code');
+    const requested = message.code;
+    if (Object.keys(message).some((key) => !['type', 'code'].includes(key)) ||
+        (hasCode && (typeof requested !== 'string' || !/^\d{6}$/.test(requested)))) {
+      return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-invalid' });
+    }
+    if (hasCode) {
+      const current = this.pairingCodes.get(requested);
+      if (current && current.host === host) {
+        this.pairingCodes.delete(requested);
+        this.pairingCodeStates.set(requested, { status: 'cancelled', expiresAt: this.now() + 5 * 60 * 1000 });
+        cancelled = 1;
+      }
+    } else {
+      for (const [code, current] of this.pairingCodes) {
+        if (current.host === host) {
+          this.pairingCodes.delete(code);
+          this.pairingCodeStates.set(code, { status: 'cancelled', expiresAt: this.now() + 5 * 60 * 1000 });
+          cancelled++;
+        }
+      }
+    }
+    return sendJson(host, { type: 'pairing-code-cancelled', cancelled });
+  }
+
+  _checkPairingRedemptionLimit(peer) {
+    const now = this.now();
+    const address = peer.address || 'unknown';
+    let bucket = this.redemptionAttempts.get(address);
+    if (!bucket) {
+      bucket = { count: 0, resetAt: now + 60 * 1000, lockedUntil: 0 };
+      this.redemptionAttempts.set(address, bucket);
+    }
+    if (bucket.lockedUntil > now) return false;
+    if (now >= bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + 60 * 1000, lockedUntil: 0 };
+      this.redemptionAttempts.set(address, bucket);
+    }
+    if (bucket.count >= 10) {
+      bucket.lockedUntil = now + 5 * 60 * 1000;
+      return false;
+    }
+    bucket.count++;
+    return true;
+  }
+
+  _redeemPairingCode(peer, message) {
+    if (!this._checkPairingRedemptionLimit(peer)) {
+      return this._pairingCodeError(peer, 'pairing-code-rate-limited');
+    }
+    const code = message.code;
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code) ||
+        Object.keys(message).some((key) => !['type', 'code'].includes(key))) {
+      return this._pairingCodeError(peer, 'pairing-code-invalid');
+    }
+    const state = this.pairingCodeStates.get(code);
+    if (state && state.status === 'used') {
+      return this._pairingCodeError(peer, 'pairing-code-used');
+    }
+    if (state && state.status === 'cancelled') {
+      return this._pairingCodeError(peer, 'pairing-code-cancelled');
+    }
+    const current = this.pairingCodes.get(code);
+    if (!current) {
+      return this._pairingCodeError(peer, 'pairing-code-not-found');
+    }
+    if (this.now() >= current.expiresAt) {
+      this.pairingCodes.delete(code);
+      this.pairingCodeStates.set(code, { status: 'expired', expiresAt: this.now() + 5 * 60 * 1000 });
+      return this._pairingCodeError(peer, 'pairing-code-expired');
+    }
+    const host = current.host;
+    if (!host || host.ws.readyState !== OPEN || this.hosts.get(host.id) !== host) {
+      this.pairingCodes.delete(code);
+      this.pairingCodeStates.set(code, { status: 'expired', expiresAt: this.now() + 5 * 60 * 1000 });
+      return this._pairingCodeError(peer, 'host-offline');
+    }
+    if (host.active) {
+      return this._pairingCodeError(peer, 'busy');
+    }
+
+    this.pairingCodes.delete(code);
+    this.pairingCodeStates.set(code, { status: 'used', expiresAt: this.now() + 5 * 60 * 1000 });
+    peer.role = 'phone';
+    peer.id = host.id;
+    peer.host = host;
+    host.active = peer;
+    host.tunnelReady = false;
+    peer.tunnelReady = false;
+    sendJson(host, { type: 'pairing-code-redeemed' });
+    sendJson(host, { type: 'paired', mode: 'pair' });
+    sendJson(peer, { type: 'paired', mode: 'pair' });
+  }
+
+  _pairingCodeError(peer, reason) {
+    sendJson(peer, { type: 'pairing-code-error', error: reason });
+    if (peer.ws.readyState === OPEN) peer.ws.close(1008, 'Pairing code rejected');
+  }
+
+  _cleanupPairingCodes() {
+    const now = this.now();
+    for (const [code, current] of this.pairingCodes) {
+      if (current.expiresAt <= now) {
+        this.pairingCodes.delete(code);
+        this.pairingCodeStates.set(code, { status: 'expired', expiresAt: now + 5 * 60 * 1000 });
+      }
+    }
+    for (const [code, state] of this.pairingCodeStates) {
+      if (state.expiresAt <= now) this.pairingCodeStates.delete(code);
+    }
+    for (const [address, bucket] of this.redemptionAttempts) {
+      if (bucket.resetAt <= now && bucket.lockedUntil <= now) this.redemptionAttempts.delete(address);
+    }
   }
 
   _join(peer, message) {
@@ -218,6 +385,12 @@ class NativeRelayRegistry {
     peer.detached = true;
     this.peers.delete(peer);
     if (peer.role === 'host') {
+      for (const [code, current] of this.pairingCodes) {
+        if (current.host === peer) {
+          this.pairingCodes.delete(code);
+          this.pairingCodeStates.set(code, { status: 'cancelled', expiresAt: this.now() + 5 * 60 * 1000 });
+        }
+      }
       if (this.hosts.get(peer.id) === peer) this.hosts.delete(peer.id);
       this._release(peer, 'host-disconnected');
     } else if (peer.role === 'phone' && peer.host) {
@@ -238,6 +411,10 @@ class NativeRelayRegistry {
 
   close() {
     this.closed = true;
+    if (this._pairingCleanup) clearInterval(this._pairingCleanup);
+    this.pairingCodes.clear();
+    this.pairingCodeStates.clear();
+    this.redemptionAttempts.clear();
     for (const peer of Array.from(this.peers)) {
       if (peer.role === 'host') this._release(peer, 'relay-shutdown');
       this._detach(peer);
@@ -250,7 +427,12 @@ class NativeRelayRegistry {
   stats() {
     let active = 0;
     for (const host of this.hosts.values()) if (host.active) active++;
-    return { hosts: this.hosts.size, peers: this.peers.size, activeTunnels: active };
+    return {
+      hosts: this.hosts.size,
+      peers: this.peers.size,
+      activeTunnels: active,
+      pairingCodes: this.pairingCodes.size,
+    };
   }
 }
 
