@@ -28,7 +28,7 @@ function sendJson(peer, value) {
 }
 
 class NativeRelayRegistry {
-  constructor({ maxBufferedBytes = 512 * 1024, inviteMaxMs = 5 * 60 * 1000, pairingCodeMaxMs = 5 * 60 * 1000, maxPeers = 4000, maxHosts = 1000 } = {}) {
+  constructor({ maxBufferedBytes = 512 * 1024, inviteMaxMs = 5 * 60 * 1000, maxPeers = 4000, maxHosts = 1000, now = Date.now } = {}) {
     this.hosts = new Map();
     this.peers = new Set();
     this.pairingCodes = new Map();
@@ -38,7 +38,7 @@ class NativeRelayRegistry {
     this.maxHosts = maxHosts;
     this.maxBufferedBytes = maxBufferedBytes;
     this.inviteMaxMs = inviteMaxMs;
-    this.pairingCodeMaxMs = pairingCodeMaxMs;
+    this.now = now;
     this.closed = false;
     this._pairingCleanup = setInterval(() => this._cleanupPairingCodes(), 30 * 1000);
     if (typeof this._pairingCleanup.unref === 'function') this._pairingCleanup.unref();
@@ -159,24 +159,31 @@ class NativeRelayRegistry {
   }
 
   _registerPairingCode(host, message) {
-    const code = String(message.code || '');
-    const capabilityHash = String(message.capabilityHash || '');
-    if (!/^\d{6}$/.test(code) || !HASH.test(capabilityHash)) {
+    const code = message.code;
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code) ||
+        Object.keys(message).some((key) => !['type', 'code'].includes(key))) {
       return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-invalid' });
     }
-    const codeHash = sha256(Buffer.from(code, 'ascii')).toString('hex');
-    const existing = this.pairingCodes.get(codeHash);
-    if (existing && existing.host !== host) {
+    const now = this.now();
+    const existing = this.pairingCodes.get(code);
+    if (existing && existing.expiresAt > now) {
       return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-in-use' });
     }
-    const expiresAt = Date.now() + this.pairingCodeMaxMs;
-    this.pairingCodes.set(codeHash, {
+    if (existing) {
+      this.pairingCodes.delete(code);
+      this.pairingCodeStates.set(code, { status: 'expired', expiresAt: now + 5 * 60 * 1000 });
+    }
+    const previous = this.pairingCodeStates.get(code);
+    if (previous && previous.expiresAt > now) {
+      return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-in-use' });
+    }
+    if (previous) this.pairingCodeStates.delete(code);
+    const expiresAt = now + 5 * 60 * 1000;
+    this.pairingCodes.set(code, {
       host,
-      codeHash,
-      capabilityHash: capabilityHash.toLowerCase(),
       expiresAt,
     });
-    this.pairingCodeStates.delete(codeHash);
+    this.pairingCodeStates.delete(code);
     return sendJson(host, {
       type: 'pairing-code-ready',
       expiresAt,
@@ -186,23 +193,24 @@ class NativeRelayRegistry {
 
   _cancelPairingCode(host, message) {
     let cancelled = 0;
-    const requested = String(message.code || '');
-    if (requested) {
-      if (!/^\d{6}$/.test(requested)) {
-        return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-invalid' });
-      }
-      const codeHash = sha256(Buffer.from(requested, 'ascii')).toString('hex');
-      const current = this.pairingCodes.get(codeHash);
+    const hasCode = Object.prototype.hasOwnProperty.call(message, 'code');
+    const requested = message.code;
+    if (Object.keys(message).some((key) => !['type', 'code'].includes(key)) ||
+        (hasCode && (typeof requested !== 'string' || !/^\d{6}$/.test(requested)))) {
+      return sendJson(host, { type: 'pairing-code-error', error: 'pairing-code-invalid' });
+    }
+    if (hasCode) {
+      const current = this.pairingCodes.get(requested);
       if (current && current.host === host) {
-        this.pairingCodes.delete(codeHash);
-        this.pairingCodeStates.set(codeHash, { status: 'cancelled', expiresAt: Date.now() + 5 * 60 * 1000 });
+        this.pairingCodes.delete(requested);
+        this.pairingCodeStates.set(requested, { status: 'cancelled', expiresAt: this.now() + 5 * 60 * 1000 });
         cancelled = 1;
       }
     } else {
-      for (const [codeHash, current] of this.pairingCodes) {
+      for (const [code, current] of this.pairingCodes) {
         if (current.host === host) {
-          this.pairingCodes.delete(codeHash);
-          this.pairingCodeStates.set(codeHash, { status: 'cancelled', expiresAt: Date.now() + 5 * 60 * 1000 });
+          this.pairingCodes.delete(code);
+          this.pairingCodeStates.set(code, { status: 'cancelled', expiresAt: this.now() + 5 * 60 * 1000 });
           cancelled++;
         }
       }
@@ -211,14 +219,18 @@ class NativeRelayRegistry {
   }
 
   _checkPairingRedemptionLimit(peer) {
-    const now = Date.now();
+    const now = this.now();
     const address = peer.address || 'unknown';
     let bucket = this.redemptionAttempts.get(address);
-    if (!bucket || now >= bucket.resetAt) {
+    if (!bucket) {
       bucket = { count: 0, resetAt: now + 60 * 1000, lockedUntil: 0 };
       this.redemptionAttempts.set(address, bucket);
     }
     if (bucket.lockedUntil > now) return false;
+    if (now >= bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + 60 * 1000, lockedUntil: 0 };
+      this.redemptionAttempts.set(address, bucket);
+    }
     if (bucket.count >= 10) {
       bucket.lockedUntil = now + 5 * 60 * 1000;
       return false;
@@ -229,54 +241,41 @@ class NativeRelayRegistry {
 
   _redeemPairingCode(peer, message) {
     if (!this._checkPairingRedemptionLimit(peer)) {
-      sendJson(peer, { type: 'pairing-code-error', error: 'pairing-code-rate-limited' });
-      return this._reject(peer, 'pairing-code-rate-limited');
+      return this._pairingCodeError(peer, 'pairing-code-rate-limited');
     }
-    const code = String(message.code || '');
-    const capability = String(message.capability || '');
-    if (!/^\d{6}$/.test(code) || !/^[0-9a-f]{64}$/i.test(capability)) {
-      sendJson(peer, { type: 'pairing-code-error', error: 'pairing-code-invalid' });
-      return this._reject(peer, 'pairing-code-invalid');
+    const code = message.code;
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code) ||
+        Object.keys(message).some((key) => !['type', 'code'].includes(key))) {
+      return this._pairingCodeError(peer, 'pairing-code-invalid');
     }
-    const codeHash = sha256(Buffer.from(code, 'ascii')).toString('hex');
-    const state = this.pairingCodeStates.get(codeHash);
+    const state = this.pairingCodeStates.get(code);
     if (state && state.status === 'used') {
-      sendJson(peer, { type: 'pairing-code-error', error: 'pairing-code-used' });
-      return this._reject(peer, 'pairing-code-used');
+      return this._pairingCodeError(peer, 'pairing-code-used');
     }
     if (state && state.status === 'cancelled') {
-      sendJson(peer, { type: 'pairing-code-error', error: 'pairing-code-cancelled' });
-      return this._reject(peer, 'pairing-code-cancelled');
+      return this._pairingCodeError(peer, 'pairing-code-cancelled');
     }
-    const current = this.pairingCodes.get(codeHash);
+    const current = this.pairingCodes.get(code);
     if (!current) {
-      sendJson(peer, { type: 'pairing-code-error', error: 'pairing-code-not-found' });
-      return this._reject(peer, 'pairing-code-not-found');
+      return this._pairingCodeError(peer, 'pairing-code-not-found');
     }
-    if (Date.now() > current.expiresAt) {
-      this.pairingCodes.delete(codeHash);
-      this.pairingCodeStates.set(codeHash, { status: 'expired', expiresAt: Date.now() + 5 * 60 * 1000 });
-      sendJson(peer, { type: 'pairing-code-error', error: 'pairing-code-expired' });
-      return this._reject(peer, 'pairing-code-expired');
+    if (this.now() >= current.expiresAt) {
+      this.pairingCodes.delete(code);
+      this.pairingCodeStates.set(code, { status: 'expired', expiresAt: this.now() + 5 * 60 * 1000 });
+      return this._pairingCodeError(peer, 'pairing-code-expired');
     }
     const host = current.host;
     if (!host || host.ws.readyState !== OPEN || this.hosts.get(host.id) !== host) {
-      this.pairingCodes.delete(codeHash);
-      this.pairingCodeStates.set(codeHash, { status: 'expired', expiresAt: Date.now() + 5 * 60 * 1000 });
-      sendJson(peer, { type: 'pairing-code-error', error: 'host-offline' });
-      return this._reject(peer, 'host-offline');
-    }
-    if (!equalHex(sha256(Buffer.from(capability, 'hex')).toString('hex'), current.capabilityHash)) {
-      sendJson(peer, { type: 'pairing-code-error', error: 'pairing-code-capability-invalid' });
-      return this._reject(peer, 'pairing-code-capability-invalid');
+      this.pairingCodes.delete(code);
+      this.pairingCodeStates.set(code, { status: 'expired', expiresAt: this.now() + 5 * 60 * 1000 });
+      return this._pairingCodeError(peer, 'host-offline');
     }
     if (host.active) {
-      sendJson(peer, { type: 'pairing-code-error', error: 'busy' });
-      return this._reject(peer, 'busy');
+      return this._pairingCodeError(peer, 'busy');
     }
 
-    this.pairingCodes.delete(codeHash);
-    this.pairingCodeStates.set(codeHash, { status: 'used', expiresAt: Date.now() + 5 * 60 * 1000 });
+    this.pairingCodes.delete(code);
+    this.pairingCodeStates.set(code, { status: 'used', expiresAt: this.now() + 5 * 60 * 1000 });
     peer.role = 'phone';
     peer.id = host.id;
     peer.host = host;
@@ -288,16 +287,21 @@ class NativeRelayRegistry {
     sendJson(peer, { type: 'paired', mode: 'pair' });
   }
 
+  _pairingCodeError(peer, reason) {
+    sendJson(peer, { type: 'pairing-code-error', error: reason });
+    if (peer.ws.readyState === OPEN) peer.ws.close(1008, 'Pairing code rejected');
+  }
+
   _cleanupPairingCodes() {
-    const now = Date.now();
-    for (const [codeHash, current] of this.pairingCodes) {
+    const now = this.now();
+    for (const [code, current] of this.pairingCodes) {
       if (current.expiresAt <= now) {
-        this.pairingCodes.delete(codeHash);
-        this.pairingCodeStates.set(codeHash, { status: 'expired', expiresAt: now + 5 * 60 * 1000 });
+        this.pairingCodes.delete(code);
+        this.pairingCodeStates.set(code, { status: 'expired', expiresAt: now + 5 * 60 * 1000 });
       }
     }
-    for (const [codeHash, state] of this.pairingCodeStates) {
-      if (state.expiresAt <= now) this.pairingCodeStates.delete(codeHash);
+    for (const [code, state] of this.pairingCodeStates) {
+      if (state.expiresAt <= now) this.pairingCodeStates.delete(code);
     }
     for (const [address, bucket] of this.redemptionAttempts) {
       if (bucket.resetAt <= now && bucket.lockedUntil <= now) this.redemptionAttempts.delete(address);
@@ -381,10 +385,10 @@ class NativeRelayRegistry {
     peer.detached = true;
     this.peers.delete(peer);
     if (peer.role === 'host') {
-      for (const [codeHash, current] of this.pairingCodes) {
+      for (const [code, current] of this.pairingCodes) {
         if (current.host === peer) {
-          this.pairingCodes.delete(codeHash);
-          this.pairingCodeStates.set(codeHash, { status: 'cancelled', expiresAt: Date.now() + 5 * 60 * 1000 });
+          this.pairingCodes.delete(code);
+          this.pairingCodeStates.set(code, { status: 'cancelled', expiresAt: this.now() + 5 * 60 * 1000 });
         }
       }
       if (this.hosts.get(peer.id) === peer) this.hosts.delete(peer.id);

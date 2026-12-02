@@ -140,30 +140,39 @@ test('unknown hosts and concurrent phone joins are refused', async (t) => {
   assert.equal((await busy).value.error, 'busy');
 });
 
-test('six-digit pairing code registers, redeems once, and then rejects reuse', async (t) => {
-  const { connect } = await fixture(t);
+test('six-digit code alone locates the host once, then the existing TLS tunnel carries bytes', async (t) => {
+  const { connect } = await fixture(t, { now: () => 1000 });
   const key = randomHex();
   const host = await registerHost(connect, key);
-  const capability = randomHex();
   const code = '483721';
 
   const ready = nextMessage(host, (m) => m && m.type === 'pairing-code-ready');
-  host.send(JSON.stringify({ type: 'pairing-code-register', code, capabilityHash: hashHex(capability) }));
+  host.send(JSON.stringify({ type: 'pairing-code-register', code }));
   const registered = (await ready).value;
   assert.equal(registered.expiresInSeconds, 300);
-  assert.equal(registered.expiresAt - Date.now() >= 299000, true);
+  assert.equal(registered.expiresAt, 301000);
 
   const phone = await connect();
   const hostPaired = nextMessage(host, (m) => m && m.type === 'paired');
   const phonePaired = nextMessage(phone, (m) => m && m.type === 'paired');
-  phone.send(JSON.stringify({ type: 'pairing-code-redeem', code, capability }));
+  phone.send(JSON.stringify({ type: 'pairing-code-redeem', code }));
   assert.equal((await hostPaired).value.mode, 'pair');
   assert.equal((await phonePaired).value.mode, 'pair');
 
+  const tunnelReady = nextMessage(phone, (m) => m && m.type === 'tunnel-ready');
+  host.send(JSON.stringify({ type: 'tunnel-ready' }));
+  await tunnelReady;
+  const hostFrame = nextMessage(host, (_m, binary) => binary);
+  phone.send(Buffer.from('existing pinned TLS handshake'));
+  assert.equal((await hostFrame).value.toString(), 'existing pinned TLS handshake');
+
   const replay = await connect();
   const replayError = nextMessage(replay, (m) => m && m.type === 'pairing-code-error');
-  replay.send(JSON.stringify({ type: 'pairing-code-redeem', code, capability }));
+  replay.send(JSON.stringify({ type: 'pairing-code-redeem', code }));
   assert.equal((await replayError).value.error, 'pairing-code-used');
+  const reissueError = nextMessage(host, (m) => m && m.type === 'pairing-code-error');
+  host.send(JSON.stringify({ type: 'pairing-code-register', code }));
+  assert.equal((await reissueError).value.error, 'pairing-code-in-use');
 });
 
 test('pending peers cannot register or cancel six-digit pairing codes', async (t) => {
@@ -173,7 +182,6 @@ test('pending peers cannot register or cancel six-digit pairing codes', async (t
   unauthorized.send(JSON.stringify({
     type: 'pairing-code-register',
     code: '123456',
-    capabilityHash: hashHex(randomHex()),
   }));
   assert.equal((await registerError).value.error, 'protocol');
 });
@@ -181,78 +189,89 @@ test('pending peers cannot register or cancel six-digit pairing codes', async (t
 test('incorrect and unauthorized six-digit redemption attempts are rejected', async (t) => {
   const { connect } = await fixture(t);
   const host = await registerHost(connect, randomHex());
-  const capability = randomHex();
-  host.send(JSON.stringify({ type: 'pairing-code-register', code: '219084', capabilityHash: hashHex(capability) }));
+  const oldContractError = nextMessage(host, (m) => m && m.type === 'pairing-code-error');
+  host.send(JSON.stringify({
+    type: 'pairing-code-register',
+    code: '219084',
+    capabilityHash: hashHex(randomHex()),
+  }));
+  assert.equal((await oldContractError).value.error, 'pairing-code-invalid');
+  host.send(JSON.stringify({ type: 'pairing-code-register', code: '219084' }));
   await nextMessage(host, (m) => m && m.type === 'pairing-code-ready');
 
   const wrongCode = await connect();
   const wrongError = nextMessage(wrongCode, (m) => m && m.type === 'pairing-code-error');
-  wrongCode.send(JSON.stringify({ type: 'pairing-code-redeem', code: '000000', capability }));
+  wrongCode.send(JSON.stringify({ type: 'pairing-code-redeem', code: '000000' }));
   assert.equal((await wrongError).value.error, 'pairing-code-not-found');
 
-  const wrongCapability = await connect();
-  const capabilityError = nextMessage(wrongCapability, (m) => m && m.type === 'pairing-code-error');
-  wrongCapability.send(JSON.stringify({ type: 'pairing-code-redeem', code: '219084', capability: randomHex() }));
-  assert.equal((await capabilityError).value.error, 'pairing-code-capability-invalid');
+  const obsoletePayload = await connect();
+  const payloadError = nextMessage(obsoletePayload, (m) => m && m.type === 'pairing-code-error');
+  obsoletePayload.send(JSON.stringify({ type: 'pairing-code-redeem', code: '219084', capability: randomHex() }));
+  assert.equal((await payloadError).value.error, 'pairing-code-invalid');
 
   const malformed = await connect();
   const malformedError = nextMessage(malformed, (m) => m && m.type === 'pairing-code-error');
-  malformed.send(JSON.stringify({ type: 'pairing-code-redeem', code: 'abcdef', capability: '' }));
+  malformed.send(JSON.stringify({ type: 'pairing-code-redeem', code: 'abcdef' }));
   assert.equal((await malformedError).value.error, 'pairing-code-invalid');
 });
 
 test('six-digit pairing codes expire and host cancellation invalidates them', async (t) => {
-  const expiredFixture = await fixture(t, { pairingCodeMaxMs: 40 });
+  let now = 1000;
+  const expiredFixture = await fixture(t, { now: () => now });
   const expiredHost = await registerHost(expiredFixture.connect, randomHex());
-  const expiredCapability = randomHex();
-  expiredHost.send(JSON.stringify({ type: 'pairing-code-register', code: '104827', capabilityHash: hashHex(expiredCapability) }));
-  await nextMessage(expiredHost, (m) => m && m.type === 'pairing-code-ready');
-  await new Promise((resolve) => setTimeout(resolve, 80));
+  const registration = nextMessage(expiredHost, (m) => m && m.type === 'pairing-code-ready');
+  expiredHost.send(JSON.stringify({ type: 'pairing-code-register', code: '104827' }));
+  assert.equal((await registration).value.expiresAt, 301000);
+  now += 300000;
   const expiredPhone = await expiredFixture.connect();
   const expiredError = nextMessage(expiredPhone, (m) => m && m.type === 'pairing-code-error');
-  expiredPhone.send(JSON.stringify({ type: 'pairing-code-redeem', code: '104827', capability: expiredCapability }));
+  expiredPhone.send(JSON.stringify({ type: 'pairing-code-redeem', code: '104827' }));
   assert.equal((await expiredError).value.error, 'pairing-code-expired');
 
   const cancelledFixture = await fixture(t);
   const cancelledHost = await registerHost(cancelledFixture.connect, randomHex());
-  const cancelledCapability = randomHex();
-  cancelledHost.send(JSON.stringify({ type: 'pairing-code-register', code: '732091', capabilityHash: hashHex(cancelledCapability) }));
+  cancelledHost.send(JSON.stringify({ type: 'pairing-code-register', code: '732091' }));
   await nextMessage(cancelledHost, (m) => m && m.type === 'pairing-code-ready');
   const cancelled = nextMessage(cancelledHost, (m) => m && m.type === 'pairing-code-cancelled');
   cancelledHost.send(JSON.stringify({ type: 'pairing-code-cancel', code: '732091' }));
   assert.equal((await cancelled).value.cancelled, 1);
   const cancelledPhone = await cancelledFixture.connect();
   const cancelledError = nextMessage(cancelledPhone, (m) => m && m.type === 'pairing-code-error');
-  cancelledPhone.send(JSON.stringify({ type: 'pairing-code-redeem', code: '732091', capability: cancelledCapability }));
+  cancelledPhone.send(JSON.stringify({ type: 'pairing-code-redeem', code: '732091' }));
   assert.equal((await cancelledError).value.error, 'pairing-code-cancelled');
 });
 
 test('pairing-code redemption is rate limited and host disconnection removes codes', async (t) => {
-  const { connect } = await fixture(t);
+  let now = 5000;
+  const { connect } = await fixture(t, { now: () => now });
   const host = await registerHost(connect, randomHex());
-  const capability = randomHex();
-  host.send(JSON.stringify({ type: 'pairing-code-register', code: '555012', capabilityHash: hashHex(capability) }));
+  host.send(JSON.stringify({ type: 'pairing-code-register', code: '555012' }));
   await nextMessage(host, (m) => m && m.type === 'pairing-code-ready');
 
   for (let attempt = 0; attempt < 10; attempt++) {
     const phone = await connect();
     const error = nextMessage(phone, (m) => m && m.type === 'pairing-code-error');
-    phone.send(JSON.stringify({ type: 'pairing-code-redeem', code: '000000', capability }));
+    phone.send(JSON.stringify({ type: 'pairing-code-redeem', code: '000000' }));
     await error;
   }
   const limited = await connect();
   const limitedError = nextMessage(limited, (m) => m && m.type === 'pairing-code-error');
-  limited.send(JSON.stringify({ type: 'pairing-code-redeem', code: '555012', capability }));
+  limited.send(JSON.stringify({ type: 'pairing-code-redeem', code: '555012' }));
   assert.equal((await limitedError).value.error, 'pairing-code-rate-limited');
+  now += 60 * 1000 + 1;
+  const stillLimited = await connect();
+  const stillLimitedError = nextMessage(stillLimited, (m) => m && m.type === 'pairing-code-error');
+  stillLimited.send(JSON.stringify({ type: 'pairing-code-redeem', code: '555012' }));
+  assert.equal((await stillLimitedError).value.error, 'pairing-code-rate-limited');
 
   const disconnectFixture = await fixture(t);
   const disconnectHost = await registerHost(disconnectFixture.connect, randomHex());
-  disconnectHost.send(JSON.stringify({ type: 'pairing-code-register', code: '848484', capabilityHash: hashHex(randomHex()) }));
+  disconnectHost.send(JSON.stringify({ type: 'pairing-code-register', code: '848484' }));
   await nextMessage(disconnectHost, (m) => m && m.type === 'pairing-code-ready');
   disconnectHost.close();
   await new Promise((resolve) => setTimeout(resolve, 20));
   const afterDisconnect = await disconnectFixture.connect();
   const offlineError = nextMessage(afterDisconnect, (m) => m && m.type === 'pairing-code-error');
-  afterDisconnect.send(JSON.stringify({ type: 'pairing-code-redeem', code: '848484', capability: randomHex() }));
+  afterDisconnect.send(JSON.stringify({ type: 'pairing-code-redeem', code: '848484' }));
   assert.equal((await offlineError).value.error, 'pairing-code-cancelled');
 });
